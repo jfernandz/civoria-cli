@@ -25,7 +25,7 @@ Con el snapshot hecho, pregunta lo que quieras: Claude lo lee de ahí. La ventan
 | `snap` | Pide las rutas principales de la API y las guarda en un único JSON; refresca `yo.json` |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
 | `ui` | Lista el texto de los botones visibles |
-| `click TEXTO` | Pulsa el botón cuyo texto es, o empieza por, `TEXTO` |
+| `click TEXTO [--en FILA]` | Pulsa el botón cuyo texto es, o empieza por, `TEXTO`. Si hay varios iguales, `--en` elige el de la fila que contiene `FILA`: `./civ.py click Reunirme --en Mayores` |
 | `shot [FICHERO]` | Captura de pantalla (por defecto en `snapshots/`) |
 | `sniff` | Graba en `snapshots/<fecha>.jsonl` lo que el juego recibe mientras juegas; Ctrl-C para parar |
 | `tg [TEXTO]` | Te manda a Telegram `TEXTO`, o lo que le llegue por stdin. No necesita la ventana abierta |
@@ -78,7 +78,7 @@ No es una API oficial: puede cambiar sin aviso. Si `snap` falla con un HTTP 404,
 
 - `login` y `open` lanzan Chromium como navegador normal, con perfil propio en `profile/` y el puerto de depuración 9222 abierto. El usuario, la contraseña y el captcha los tecleas tú en la ventana (`login` solo espera a que termines); la sesión queda guardada en ese perfil.
 - El resto de órdenes se conectan a esa ventana por CDP (Playwright `connect_over_cdp`) y hacen `fetch` desde dentro de la página, así que usan tus cookies sin que el script las vea ni las guarde.
-- `click` lista los botones, exige que coincida exactamente uno y vuelve a comprobar su texto justo antes de pulsar.
+- `click` lista los botones, exige que coincida exactamente uno y vuelve a comprobar su texto justo antes de pulsar. Si hay varios iguales no pulsa ninguno: enseña la fila de cada uno para que elijas con `--en`.
 
 ## Privacidad
 
@@ -88,7 +88,6 @@ No es una API oficial: puede cambiar sin aviso. Si `snap` falla con un HTTP 404,
 
 ## Límites
 
-- **Botones repetidos:** `click` se niega a pulsar si varios botones tienen el mismo texto (p. ej. «Registrar para el pleno», uno por fila). Falta una forma de elegir fila.
 - **Mapa 3D:** es un `canvas`; colocar edificios pinchando en el terreno no está soportado.
 - **Puerto fijo:** 9222. Si ya tienes otro Chromium en depuración, cambia `PUERTO` en `civ.py`.
 - **Sin refresco automático:** cada consulta con datos nuevos pide un `snap` nuevo.

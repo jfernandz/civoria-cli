@@ -11,6 +11,7 @@
   ./civ.py get RUTA...     pide rutas de la API con tu sesión, p. ej. /api/game
   ./civ.py ui              lista los botones visibles
   ./civ.py click TEXTO     pulsa el botón cuyo texto es (o empieza por) TEXTO
+           [--en FILA]     entre botones repetidos, el de la fila que contiene FILA
   ./civ.py shot [FICHERO]  captura de pantalla
   ./civ.py sniff           graba lo que el juego recibe mientras juegas (Ctrl-C para parar)
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
@@ -29,6 +30,11 @@ RUTAS_SNAP = ["/api/game", "/api/sync", "/api/nation", "/api/nation/me", "/api/e
 SEL = "button,[role=button],a"
 ETIQUETA = "e => (e.innerText||e.getAttribute('aria-label')||e.title||'').trim().replace(/\\s+/g,' ')"
 BOTONES = f"() => [...document.querySelectorAll('{SEL}')].map((e,i) => [i, e.checkVisibility() ? ({ETIQUETA})(e) : '']).filter(x => x[1])"
+# Para cada botón repetido, su "fila": el mayor ancestro que no contiene a ninguno de los otros.
+FILAS = f"""idxs => {{ const all = [...document.querySelectorAll('{SEL}')];
+  return idxs.map(i => {{ let n = all[i]; const otros = idxs.filter(j => j !== i).map(j => all[j]);
+    while (n.parentElement && !otros.some(o => n.parentElement.contains(o))) n = n.parentElement;
+    return (n.innerText || '').trim().replace(/\\s+/g, ' '); }}); }}"""
 FETCH = "async p => { const r = await fetch(p, {credentials: 'same-origin'}); return [r.status, await r.text()] }"
 
 
@@ -123,16 +129,22 @@ def cmd_click(ctx, a):
     page, t = pagina(ctx), a.texto.lower()
     botones = page.evaluate(BOTONES)
     hits = [b for b in botones if b[1].lower() == t] or [b for b in botones if b[1].lower().startswith(t)]
-    # shortcut: botones repetidos con el mismo texto (p. ej. una fila por moción) no se pueden
-    # distinguir; cuando haga falta, añadir un selector por fila o un índice.
+    if len(hits) > 1:  # botones repetidos (uno por fila): se elige por el texto de su fila
+        filas = page.evaluate(FILAS, [h[0] for h in hits])
+        if a.en:
+            hits = [h + [f] for h, f in zip(hits, filas) if a.en.lower() in f.lower()]
+        if len(hits) != 1:
+            lista = "".join(f"\n  - {f[:110]}" for f in filas)
+            sys.exit(f"{len(hits)} botones coinciden con «{a.texto}»" + (f" en «{a.en}»" if a.en else "")
+                     + f". Elige uno con --en y un texto de su fila:{lista}")
     if len(hits) != 1:
-        sys.exit(f"{len(hits)} botones coinciden con «{a.texto}»: {[h[1] for h in hits]}")
-    i, texto = hits[0]
+        sys.exit(f"Ningún botón coincide con «{a.texto}»")
+    i, texto = hits[0][:2]
     el = page.locator(SEL).nth(i)
     if el.evaluate(ETIQUETA) != texto:  # la pantalla cambió entre listar y pulsar: no pulses otra cosa
         sys.exit("La pantalla ha cambiado, repite la orden")
     el.click()
-    print(f"Pulsado: {texto}")
+    print(f"Pulsado: {texto}" + (f" · en: {hits[0][2][:110]}" if len(hits[0]) > 2 else ""))
 
 
 def cmd_shot(ctx, a):
@@ -216,7 +228,9 @@ def main():
     for nombre in ("login", "open", "snap", "ui", "sniff"):
         sub.add_parser(nombre)
     sub.add_parser("get").add_argument("rutas", nargs="+")
-    sub.add_parser("click").add_argument("texto")
+    pc = sub.add_parser("click")
+    pc.add_argument("texto")
+    pc.add_argument("--en", help="texto de la fila, para elegir entre botones repetidos")
     sub.add_parser("shot").add_argument("fichero", nargs="?")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
