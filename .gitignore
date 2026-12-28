@@ -3,3 +3,4 @@ profile/
 snapshots/
 yo.json
 .env
+__pycache__/
