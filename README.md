@@ -30,6 +30,7 @@ Con el snapshot hecho, pregunta lo que quieras: Claude lo lee de ahí. La ventan
 | `click TEXTO [--en FILA]` | Pulsa el botón cuyo texto es, o empieza por, `TEXTO`. Si hay varios iguales, `--en` elige el de la fila que contiene `FILA`: `./civ.py click Reunirme --en Mayores` |
 | `shot [FICHERO]` | Captura de pantalla (por defecto en `snapshots/`) |
 | `sniff` | Graba en `snapshots/<fecha>.jsonl` lo que el juego recibe mientras juegas; Ctrl-C para parar |
+| `cookie` | Imprime `CIVORIA_SESSION=...`, tu sesión, para usar `estado`, `get` y `snap` en otra máquina sin navegador |
 | `tg [TEXTO]` | Te manda a Telegram `TEXTO`, o lo que le llegue por stdin. No necesita la ventana abierta |
 
 `sniff` sirve para descubrir rutas nuevas: abre un panel o haz una acción a mano y mira qué ha pedido el juego.
@@ -55,6 +56,48 @@ Es JSON y no `.env` porque no son secretos ni configuración que edites tú, y p
 ```
 
 El token es una credencial: con él cualquiera puede enviar mensajes como tu bot. Por eso va en `.env`, que está en `.gitignore`. Lo que envías pasa por los servidores de Telegram. Máximo 4096 caracteres por mensaje.
+
+## Sin navegador (servidor)
+
+`estado`, `get` y `snap` no necesitan la ventana si `CIVORIA_SESSION` está en el entorno o en `.env`: piden los datos por HTTP con la cookie de sesión, usando solo la biblioteca estándar de Python (ni `uv` ni Playwright). El resto de órdenes siguen necesitando el navegador.
+
+```sh
+# en tu equipo, con la ventana abierta y la sesión iniciada: lleva la sesión al servidor sin mostrarla
+./civ.py cookie | ssh servidor 'umask 077; cat >> ~/civoria-cli/.env'
+# en el servidor
+python3 civ.py estado
+```
+
+La cookie caduca a los 30 días de iniciar sesión; cuando `estado` diga que ha caducado, repite el paso. Es tu sesión completa: quien la tenga puede actuar como tú en el juego.
+
+## Bot de Telegram: `/civoria`
+
+`bot.py` escucha los mensajes de tu bot y, cuando escribes `/civoria <pregunta>`, se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta. Solo biblioteca estándar.
+
+- Solo atiende al chat de `TELEGRAM_CHAT_ID`; cualquier otro se ignora.
+- El agente solo puede ejecutar `python3 civ.py estado`, `snap` y `get`, y leer ficheros del proyecto salvo `.env` y `profile/`. No puede pulsar nada en el juego, enviar a Telegram, editar ni usar la red.
+- Al arrancar descarta los mensajes pendientes, y atiende las preguntas de una en una.
+- Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
+
+Necesita en el servidor: este repositorio, un `.env` con `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` y `CIVORIA_SESSION`, y Claude Code instalado y autenticado para el usuario que ejecuta el bot (`claude setup-token` genera un token de un año para `CLAUDE_CODE_OAUTH_TOKEN`). Ejemplo de servicio de systemd:
+
+```ini
+[Unit]
+Description=Bot de Telegram de civoria-cli
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=civoria
+WorkingDirectory=/home/civoria/civoria-cli
+EnvironmentFile=/etc/default/civoria-bot.env
+ExecStart=/usr/bin/python3 bot.py
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
+```
 
 ## Rutas conocidas de la API
 

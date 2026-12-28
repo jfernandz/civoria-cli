@@ -17,11 +17,17 @@
   ./civ.py shot [FICHERO]  captura de pantalla
   ./civ.py sniff           graba lo que el juego recibe mientras juegas (Ctrl-C para parar)
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
+  ./civ.py cookie          imprime CIVORIA_SESSION=... para usar estado/get/snap sin navegador
+
+Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador.
 """
 import argparse, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
-from playwright.sync_api import sync_playwright, Error
+try:
+    from playwright.sync_api import sync_playwright, Error
+except ImportError:  # en un servidor sin navegador basta el modo cookie (CIVORIA_SESSION)
+    sync_playwright = None
 
 AQUI = Path(__file__).parent
 SNAPS = AQUI / "snapshots"
@@ -59,7 +65,17 @@ def conecta(p, lanzar):
     sys.exit("No pude conectar con Chromium")
 
 
+def config():
+    conf = dict(os.environ)
+    env = AQUI / ".env"
+    if env.exists():
+        conf |= dict(l.strip().split("=", 1) for l in env.read_text().splitlines() if "=" in l and not l.lstrip().startswith("#"))
+    return conf
+
+
 def pagina(ctx):
+    if ctx is None:  # modo cookie: no hay página, api() pide por HTTP
+        return None
     for pg in ctx.pages:
         if urlparse(pg.url).hostname == "civoria.es":
             return pg
@@ -69,7 +85,19 @@ def pagina(ctx):
 def api(page, ruta):
     if not ruta.startswith("/") or ruta.startswith("//"):
         sys.exit(f"Ruta no válida (debe ser /api/...): {ruta}")
-    status, cuerpo = page.evaluate(FETCH, ruta)
+    if page is None:
+        req = urllib.request.Request("https://civoria.es" + ruta, headers={"Cookie": "civoria_session=" + config()["CIVORIA_SESSION"]})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                status, cuerpo = r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            status, cuerpo = e.code, e.read().decode(errors="replace")
+        except urllib.error.URLError as e:
+            sys.exit(f"No pude hablar con civoria.es: {e.reason}")
+        if status == 401:
+            sys.exit("La sesión guardada (CIVORIA_SESSION) ha caducado: vuelve a exportarla con ./civ.py cookie")
+    else:
+        status, cuerpo = page.evaluate(FETCH, ruta)
     if status == 401:
         sys.exit("No has iniciado sesión en Civoria: ejecuta ./civ.py login")
     if status != 200:
@@ -214,7 +242,8 @@ def cmd_sniff(ctx, a):
 def telegram(token, metodo, **params):
     datos = urllib.parse.urlencode(params).encode()
     try:
-        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/{metodo}", datos, timeout=20) as r:
+        # "timeout" es la espera larga de getUpdates: el de la conexión tiene que ser mayor
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/{metodo}", datos, timeout=params.get("timeout", 0) + 20) as r:
             return json.load(r)["result"]
     except urllib.error.HTTPError as e:  # sin la URL: lleva el token
         sys.exit(f"Telegram rechazó {metodo}: HTTP {e.code} {e.read().decode(errors='replace')[:200]}")
@@ -222,11 +251,15 @@ def telegram(token, metodo, **params):
         sys.exit(f"No pude hablar con Telegram: {e.reason}")
 
 
+def cmd_cookie(ctx, a):
+    valor = [c["value"] for c in ctx.cookies("https://civoria.es") if c["name"] == "civoria_session"]
+    if not valor:
+        sys.exit("No hay sesión en la ventana: ejecuta ./civ.py login")
+    print("CIVORIA_SESSION=" + valor[0])  # es tu sesión: redirígelo a un fichero, no lo pegues en ningún sitio
+
+
 def cmd_tg(a):
-    conf = dict(os.environ)
-    env = AQUI / ".env"
-    if env.exists():
-        conf |= dict(l.strip().split("=", 1) for l in env.read_text().splitlines() if "=" in l and not l.lstrip().startswith("#"))
+    conf, env = config(), AQUI / ".env"
     token, chat = conf.get("TELEGRAM_BOT_TOKEN"), conf.get("TELEGRAM_CHAT_ID")
     if not token:
         sys.exit(f"Falta TELEGRAM_BOT_TOKEN en {env} (créalo con @BotFather; ver README)")
@@ -248,7 +281,7 @@ def cmd_tg(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff"):
+    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie"):
         sub.add_parser(nombre)
     sub.add_parser("get").add_argument("rutas", nargs="+")
     pc = sub.add_parser("click")
@@ -259,6 +292,10 @@ def main():
     a = ap.parse_args()
     if a.cmd == "tg":  # no necesita la ventana del juego
         return cmd_tg(a)
+    if a.cmd in ("estado", "get", "snap") and config().get("CIVORIA_SESSION"):
+        return globals()[f"cmd_{a.cmd}"](None, a)
+    if sync_playwright is None:
+        sys.exit("Esta orden necesita el navegador (Playwright). Sin él solo funcionan estado, get y snap con CIVORIA_SESSION, y tg.")
     with sync_playwright() as p:
         browser = conecta(p, lanzar=a.cmd in ("login", "open"))
         globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
