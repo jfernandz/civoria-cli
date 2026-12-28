@@ -62,6 +62,8 @@ def api(page, ruta):
     if not ruta.startswith("/") or ruta.startswith("//"):
         sys.exit(f"Ruta no válida (debe ser /api/...): {ruta}")
     status, cuerpo = page.evaluate(FETCH, ruta)
+    if status == 401:
+        sys.exit("No has iniciado sesión en Civoria: ejecuta ./civ.py login")
     if status != 200:
         sys.exit(f"{ruta} -> HTTP {status}: {cuerpo[:200]}")
     return json.loads(cuerpo)
