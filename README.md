@@ -23,8 +23,10 @@ Con el snapshot hecho, pregunta lo que quieras: Claude lo lee de ahí. La ventan
 | `login` | Abre la ventana y espera (hasta 5 min) a que inicies sesión; si ya la tienes, vuelve al momento |
 | `open` | Abre Chromium en `/jugar`, o reutiliza la ventana si ya está abierta, sin esperar |
 | `snap` | Pide las rutas principales de la API y las guarda en un único JSON; refresca `yo.json` |
+| `estado` | Resumen de una pantalla: popularidad, agenda, intención de voto por grupo, previsión de investidura y últimos eventos |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
 | `ui` | Lista el texto de los botones visibles |
+| `text` | Todo el texto de la pantalla actual: cuentas atrás, avisos y explicaciones que no vienen en la API |
 | `click TEXTO [--en FILA]` | Pulsa el botón cuyo texto es, o empieza por, `TEXTO`. Si hay varios iguales, `--en` elige el de la fila que contiene `FILA`: `./civ.py click Reunirme --en Mayores` |
 | `shot [FICHERO]` | Captura de pantalla (por defecto en `snapshots/`) |
 | `sniff` | Graba en `snapshots/<fecha>.jsonl` lo que el juego recibe mientras juegas; Ctrl-C para parar |

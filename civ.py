@@ -8,8 +8,10 @@
   ./civ.py login           abre la ventana, espera a que inicies sesión tú y escribe yo.json
   ./civ.py open            abre la ventana sin esperar
   ./civ.py snap            guarda el estado completo de la partida en snapshots/
+  ./civ.py estado          resumen corto: popularidad, agenda, encuesta, investidura, últimos eventos
   ./civ.py get RUTA...     pide rutas de la API con tu sesión, p. ej. /api/game
   ./civ.py ui              lista los botones visibles
+  ./civ.py text            todo el texto de la pantalla (esperas, avisos, explicaciones)
   ./civ.py click TEXTO     pulsa el botón cuyo texto es (o empieza por) TEXTO
            [--en FILA]     entre botones repetidos, el de la fila que contiene FILA
   ./civ.py shot [FICHERO]  captura de pantalla
@@ -120,6 +122,27 @@ def cmd_snap(ctx, a):
     print(salida)
 
 
+def cmd_estado(ctx, a):
+    g = api(pagina(ctx), "/api/game")
+    s, c = g["state"], g["council"]
+    nombre = {l["id"]: l["party"] for l in c["lists"]}  # los partidos de la IA salen con su clave
+    pct = lambda d: ", ".join(f"{nombre.get(k, k)} {v * 100:.1f}%" for k, v in sorted(d.items(), key=lambda x: -x[1]))
+    print(f"Día {s['day']} · {s['role']} · popularidad {s['popularity']} · agenda {g['world']['agenda']['points']}"
+          f" · satisfacción {s['satisfaction']} · caja {s['budget']} €")
+    print("Intención de voto:", pct(c["poll"]))
+    for grupo, d in c["groups"].items():
+        print(f"  {grupo}: {pct(d)}")
+    if f := c.get("forecast"):
+        print(f"Investidura hoy: {nombre.get(f['mayor'], f['mayor'])}, {f['seats']} de {c['seats']} concejales, con el apoyo de {f['support'] or 'nadie'}")
+    for e in s["events"][-5:]:
+        print(f"  día {e['day']}: {e['message']}")
+
+
+def cmd_text(ctx, a):
+    texto = pagina(ctx).evaluate("() => document.body.innerText")
+    print("\n".join(l for l in texto.splitlines() if l.strip()))
+
+
 def cmd_ui(ctx, a):
     for _, texto in pagina(ctx).evaluate(BOTONES):
         print(texto)
@@ -225,7 +248,7 @@ def cmd_tg(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for nombre in ("login", "open", "snap", "ui", "sniff"):
+    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff"):
         sub.add_parser(nombre)
     sub.add_parser("get").add_argument("rutas", nargs="+")
     pc = sub.add_parser("click")
