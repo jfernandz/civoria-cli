@@ -28,6 +28,7 @@ Con el snapshot hecho, pregunta lo que quieras: Claude lo lee de ahí. La ventan
 | `click TEXTO` | Pulsa el botón cuyo texto es, o empieza por, `TEXTO` |
 | `shot [FICHERO]` | Captura de pantalla (por defecto en `snapshots/`) |
 | `sniff` | Graba en `snapshots/<fecha>.jsonl` lo que el juego recibe mientras juegas; Ctrl-C para parar |
+| `tg [TEXTO]` | Te manda a Telegram `TEXTO`, o lo que le llegue por stdin. No necesita la ventana abierta |
 
 `sniff` sirve para descubrir rutas nuevas: abre un panel o haz una acción a mano y mira qué ha pedido el juego.
 
@@ -36,6 +37,22 @@ Con el snapshot hecho, pregunta lo que quieras: Claude lo lee de ahí. La ventan
 `login` y `snap` escriben en `yo.json` quién eres en el juego: nombre del personaje, partido, siglas, color, ideología y pueblo. Así un agente lo sabe sin preguntártelo. No incluye tu correo ni ninguna credencial, y se reescribe en cada `snap`, de modo que no se queda viejo si cambias de partido o de pueblo.
 
 Es JSON y no `.env` porque no son secretos ni configuración que edites tú, y porque muchos agentes tienen vetado leer ficheros `.env`.
+
+## Telegram
+
+`tg` envía texto plano a un chat tuyo a través de un bot propio. Configuración, una sola vez:
+
+1. En Telegram, habla con [@BotFather](https://t.me/BotFather), envía `/newbot` y copia el token que te da.
+2. Crea `.env` en esta carpeta con `TELEGRAM_BOT_TOKEN=<token>`.
+3. Escribe cualquier cosa a tu bot y ejecuta `./civ.py tg hola`: te dirá el id de tu chat.
+4. Añade `TELEGRAM_CHAT_ID=<id>` al `.env`.
+
+```sh
+./civ.py tg "Rueda de prensa sobre los servicios a las 02:30"
+./civ.py tg < plan.txt
+```
+
+El token es una credencial: con él cualquiera puede enviar mensajes como tu bot. Por eso va en `.env`, que está en `.gitignore`. Lo que envías pasa por los servidores de Telegram. Máximo 4096 caracteres por mensaje.
 
 ## Rutas conocidas de la API
 

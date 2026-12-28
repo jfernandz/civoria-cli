@@ -13,8 +13,9 @@
   ./civ.py click TEXTO     pulsa el botón cuyo texto es (o empieza por) TEXTO
   ./civ.py shot [FICHERO]  captura de pantalla
   ./civ.py sniff           graba lo que el juego recibe mientras juegas (Ctrl-C para parar)
+  ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
 """
-import argparse, json, subprocess, sys, time
+import argparse, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, Error
@@ -173,6 +174,40 @@ def cmd_sniff(ctx, a):
             pass
 
 
+def telegram(token, metodo, **params):
+    datos = urllib.parse.urlencode(params).encode()
+    try:
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/{metodo}", datos, timeout=20) as r:
+            return json.load(r)["result"]
+    except urllib.error.HTTPError as e:  # sin la URL: lleva el token
+        sys.exit(f"Telegram rechazó {metodo}: HTTP {e.code} {e.read().decode(errors='replace')[:200]}")
+    except urllib.error.URLError as e:
+        sys.exit(f"No pude hablar con Telegram: {e.reason}")
+
+
+def cmd_tg(a):
+    conf = dict(os.environ)
+    env = AQUI / ".env"
+    if env.exists():
+        conf |= dict(l.strip().split("=", 1) for l in env.read_text().splitlines() if "=" in l and not l.lstrip().startswith("#"))
+    token, chat = conf.get("TELEGRAM_BOT_TOKEN"), conf.get("TELEGRAM_CHAT_ID")
+    if not token:
+        sys.exit(f"Falta TELEGRAM_BOT_TOKEN en {env} (créalo con @BotFather; ver README)")
+    if not chat:
+        chats = {m["chat"]["id"]: m["chat"].get("username") or m["chat"].get("title") or m["chat"].get("first_name")
+                 for u in telegram(token, "getUpdates") if (m := u.get("message"))}
+        sys.exit("Falta TELEGRAM_CHAT_ID en .env. " + (f"Chats que han escrito al bot: {chats}" if chats
+                 else "Escribe cualquier cosa a tu bot en Telegram y repite la orden para ver tu id."))
+    texto = " ".join(a.texto) or sys.stdin.read()
+    if not texto.strip():
+        sys.exit("Nada que enviar")
+    # shortcut: Telegram corta en 4096 caracteres por mensaje; trocear cuando haga falta mandar más
+    if len(texto) > 4096:
+        sys.exit(f"Mensaje demasiado largo ({len(texto)} caracteres, máximo 4096)")
+    telegram(token, "sendMessage", chat_id=chat, text=texto)
+    print("Enviado a Telegram")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -181,7 +216,10 @@ def main():
     sub.add_parser("get").add_argument("rutas", nargs="+")
     sub.add_parser("click").add_argument("texto")
     sub.add_parser("shot").add_argument("fichero", nargs="?")
+    sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
+    if a.cmd == "tg":  # no necesita la ventana del juego
+        return cmd_tg(a)
     with sync_playwright() as p:
         browser = conecta(p, lanzar=a.cmd in ("login", "open"))
         globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
