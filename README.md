@@ -96,3 +96,7 @@ No es una API oficial: puede cambiar sin aviso. Si `snap` falla con un HTTP 404,
 ## Uso responsable
 
 Las normas de Civoria no mencionan la automatización, pero su `robots.txt` excluye `/jugar` para rastreadores y es un juego contra otras personas. Esto está pensado para consultar tu propia cuenta de forma puntual y para acciones sueltas que tú decides, no para un bot que juegue solo ni para sondear el servidor en bucle. La cuenta que se arriesga es la tuya.
+
+## Licencia
+
+[MIT](LICENSE). Proyecto no oficial, sin relación con Civoria ni con sus autores.
