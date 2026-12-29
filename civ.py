@@ -15,6 +15,7 @@
   ./civ.py click TEXTO     pulsa el botón cuyo texto es (o empieza por) TEXTO
            [--en FILA]     entre botones repetidos, el de la fila que contiene FILA
   ./civ.py shot [FICHERO]  captura de pantalla
+  ./civ.py cmd JSON        envía una orden al juego (gasta de verdad): ver COMANDOS.md
   ./civ.py sniff           graba lo que el juego recibe mientras juegas (Ctrl-C para parar)
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
   ./civ.py cookie          imprime CIVORIA_SESSION=... para usar estado/get/snap sin navegador
@@ -43,7 +44,8 @@ FILAS = f"""idxs => {{ const all = [...document.querySelectorAll('{SEL}')];
   return idxs.map(i => {{ let n = all[i]; const otros = idxs.filter(j => j !== i).map(j => all[j]);
     while (n.parentElement && !otros.some(o => n.parentElement.contains(o))) n = n.parentElement;
     return (n.innerText || '').trim().replace(/\\s+/g, ' '); }}); }}"""
-FETCH = "async p => { const r = await fetch(p, {credentials: 'same-origin'}); return [r.status, await r.text()] }"
+FETCH = """async ([p, d]) => { const r = await fetch(p, d ? {method: 'POST', headers: {'content-type': 'application/json'},
+  body: JSON.stringify(d), credentials: 'same-origin'} : {credentials: 'same-origin'}); return [r.status, await r.text()] }"""
 
 
 def conecta(p, lanzar):
@@ -82,7 +84,7 @@ def pagina(ctx):
     sys.exit("No hay ninguna pestaña de civoria.es: ejecuta ./civ.py login")
 
 
-def api(page, ruta):
+def api(page, ruta, datos=None):
     if not ruta.startswith("/") or ruta.startswith("//"):
         sys.exit(f"Ruta no válida (debe ser /api/...): {ruta}")
     if page is None:
@@ -97,7 +99,7 @@ def api(page, ruta):
         if status == 401:
             sys.exit("La sesión guardada (CIVORIA_SESSION) ha caducado: vuelve a exportarla con ./civ.py cookie")
     else:
-        status, cuerpo = page.evaluate(FETCH, ruta)
+        status, cuerpo = page.evaluate(FETCH, [ruta, datos])
     if status == 401:
         sys.exit("No has iniciado sesión en Civoria: ejecuta ./civ.py login")
     if status != 200:
@@ -164,6 +166,19 @@ def cmd_estado(ctx, a):
         print(f"Investidura hoy: {nombre.get(f['mayor'], f['mayor'])}, {f['seats']} de {c['seats']} concejales, con el apoyo de {f['support'] or 'nadie'}")
     for e in s["events"][-5:]:
         print(f"  día {e['day']}: {e['message']}")
+
+
+def cmd_cmd(ctx, a):
+    try:
+        orden = json.loads(a.orden)
+        assert isinstance(orden, dict) and isinstance(orden.get("type"), str)
+    except (ValueError, AssertionError):
+        sys.exit('La orden tiene que ser JSON con "type", p. ej. \'{"type":"set-tax","level":0}\' (ver COMANDOS.md)')
+    r = api(pagina(ctx), "/api/game/command", {"cmd": orden})
+    s = r["state"]
+    for e in r.get("events", []):
+        print(e.get("message", e))
+    print(f"Hecho. Día {s['day']} · popularidad {s['popularity']} · agenda {r['world']['agenda']['points']} · caja {s['budget']} €")
 
 
 def cmd_text(ctx, a):
@@ -288,6 +303,7 @@ def main():
     pc.add_argument("texto")
     pc.add_argument("--en", help="texto de la fila, para elegir entre botones repetidos")
     sub.add_parser("shot").add_argument("fichero", nargs="?")
+    sub.add_parser("cmd").add_argument("orden", help="orden del juego en JSON")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
     if a.cmd == "tg":  # no necesita la ventana del juego

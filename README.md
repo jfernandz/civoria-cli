@@ -28,6 +28,7 @@ Con el snapshot hecho, pregunta lo que quieras: Claude lo lee de ahí. La ventan
 | `ui` | Lista el texto de los botones visibles |
 | `text` | Todo el texto de la pantalla actual: cuentas atrás, avisos y explicaciones que no vienen en la API |
 | `click TEXTO [--en FILA]` | Pulsa el botón cuyo texto es, o empieza por, `TEXTO`. Si hay varios iguales, `--en` elige el de la fila que contiene `FILA`: `./civ.py click Reunirme --en Mayores` |
+| `cmd JSON` | Envía una orden al juego (decidir, cambiar el IBI, empezar una obra…). **Gasta de verdad** y casi nunca se puede deshacer. Lista en [COMANDOS.md](COMANDOS.md). Solo funciona con la ventana abierta: el juego rechaza órdenes que no salgan de su propia web |
 | `shot [FICHERO]` | Captura de pantalla (por defecto en `snapshots/`) |
 | `sniff` | Graba en `snapshots/<fecha>.jsonl` lo que el juego recibe mientras juegas; Ctrl-C para parar |
 | `cookie` | Imprime `CIVORIA_SESSION=...`, tu sesión, para usar `estado`, `get` y `snap` en otra máquina sin navegador |

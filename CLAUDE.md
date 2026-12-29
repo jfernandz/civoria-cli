@@ -7,7 +7,7 @@ Herramienta para consultar la partida de Civoria del usuario. Detalles en `READM
 - Si dice que no hay ventana abierta: `./civ.py login` (en segundo plano: espera hasta 5 min) y pide al usuario que inicie sesión en la ventana. Las credenciales nunca las tecleas ni las guardas tú.
 - Los snapshots son grandes (~100 KB): extrae con `python3`/`jq` lo que necesites en vez de leer el fichero entero.
 - Las esperas («en 4 h 12 min») y si «los datos te dan la razón» no están en la API: abre el panel con `click` y léelo con `./civ.py text`.
-- `get`, `snap`, `estado`, `ui`, `text` y `shot` solo leen. Antes de un `click` que gaste algo o no se pueda deshacer, di qué vas a pulsar y espera el visto bueno.
+- `get`, `snap`, `estado`, `ui`, `text` y `shot` solo leen. Antes de un `click` o un `cmd` que gaste algo o no se pueda deshacer, di qué vas a pulsar y espera el visto bueno.
 - `./civ.py tg` manda texto plano (sin Markdown) al Telegram del usuario. Úsalo solo cuando lo pida; no leas ni imprimas `.env`.
 - Sin ventana pero con `CIVORIA_SESSION` (servidor), `estado`, `get` y `snap` funcionan como `python3 civ.py ...`; el resto de órdenes no.
 - Nada de bucles que jueguen solos ni de sondear la API periódicamente.
