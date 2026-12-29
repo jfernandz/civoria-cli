@@ -34,7 +34,7 @@ En el servidor del bot: Debian o derivada con systemd, `sudo`, `git`, `curl`, Py
 ./civ.py estado    # resumen de la partida
 ```
 
-Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abierta.
+Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abierta. Las instrucciones para el agente están en `AGENTS.md` (lo leen Codex y otros; `CLAUDE.md` lo incluye para Claude Code).
 
 | Orden | Qué hace |
 |---|---|
