@@ -20,6 +20,8 @@ Ideas acordadas y aún sin hacer. Lo hecho se borra de aquí.
 
 **Cómo vigilar.** Una orden `civ.py vigila` que lee `/api/game` una vez, compara con lo último visto (fichero de estado) y avisa de lo nuevo; la lanza un temporizador de systemd, no un bucle propio.
 
+**Estado (29-12-2026).** Idea aprobada; se implementa en la próxima sesión. Antes de escribir código, confirmar con el usuario el cambio de la norma de no sondear y la frecuencia (propuesta: una consulta cada 30 minutos).
+
 **Pendiente de decidir antes de hacerlo:**
 
 - Vigilar es sondear la API periódicamente, y hoy `AGENTS.md` y el README dicen que no se hace. Hay que cambiar esa norma a propósito y fijar una frecuencia prudente (p. ej. cada 15-30 minutos, una sola petición).
