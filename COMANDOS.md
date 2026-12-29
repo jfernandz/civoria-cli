@@ -18,7 +18,7 @@ Sacados de los catálogos del código de la web. Salvo los de las órdenes proba
 
 | Campo | Valores |
 |---|---|
-| `level` (de `set-tax`) | número; 0 es el IBI más bajo |
+| `level` (de `set-tax`) | de `-2` (muy bajo) a `2` (muy alto); `0` es «normal». Cambiarlo cuesta 1 punto de agenda |
 | `group` | `young`, `families`, `seniors`, `business` |
 | `policy` | `cleaning`, `police`, `shuttle`, `shop-aid`, `youth` |
 | `building` | `park`, `sports-centre`, `commercial-zone`, `housing`, `health-centre`, `industrial`, `solar`, `cherry-coop`, `cultural-centre`, `nursery`, `school`, `high-school`, `library`, `care-home`, `station`, `police-station`, `farm`, `open-court`, `swimming-pool`, `football-pitch`, `fire-station`, `cemetery`, `clinic` |
@@ -31,7 +31,7 @@ Sacados de los catálogos del código de la web. Salvo los de las órdenes proba
 | `tone` | `data`, `attack`, `close` |
 | `way` (de `opposition-clue`) | `papers`, `neighbours`, `insider` |
 | `area` (de `pact-offer`) | `hacienda`, `trabajo`, `educacion`, `fomento` |
-| `answer` (de `private-answer`) | `yes` (dar la licencia o aceptar el canon), `terms` (con condiciones), `no` |
+| `answer` (de `private-answer`) | `yes` (dar la licencia o aceptar el canon), `terms` (con condiciones), `no`. Efectos de `yes` que el panel no enseña: a una empresa (`company`), −1 de medio ambiente durante un tiempo; a una concesión (`concession`), −1 de satisfacción durante un tiempo |
 | `answer` (de `answer-initiative`) | `answer`, `reject`; el de aceptar una moción no se ha visto |
 | `event` | `<asunto>@<día>`, como en `state.decision` |
 
