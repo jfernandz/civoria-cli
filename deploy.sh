@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Despliega o actualiza el bot en un servidor Debian por SSH (necesita sudo allí).
 #   ./deploy.sh HOST          instala lo que falte, trae el código de GitHub y reinicia el bot
-#   ./deploy.sh HOST --env    además reescribe su .env: Telegram y CIVORIA_MODEL (de tu .env) y la sesión del juego
+#   ./deploy.sh HOST --env    además reescribe su .env: Telegram y lo de CIVORIA_* (de tu .env) y la sesión del juego
 #                             (de la ventana abierta). Hazlo la primera vez y cuando caduque la cookie.
 set -euo pipefail
 host=${1:?Uso: ./deploy.sh HOST [--env]}
@@ -38,7 +38,7 @@ REMOTO
 
 if [ "${2:-}" = "--env" ]; then
     # Se arma entero aquí antes de enviar: si falta algo, el .env del servidor no se toca.
-    env_txt=$(grep -E '^(TELEGRAM_(BOT_TOKEN|CHAT_ID)|CIVORIA_(MODEL|AGENT))=' .env && ./civ.py cookie)
+    env_txt=$(grep -E '^(TELEGRAM_(BOT_TOKEN|CHAT_ID)|CIVORIA_(MODEL|AGENT|CODEX_MODEL))=' .env && ./civ.py cookie)
     [ "$(printf '%s\n' "$env_txt" | grep -cE '^TELEGRAM_(BOT_TOKEN|CHAT_ID)=')" -eq 2 ] || { echo "Faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID en .env" >&2; exit 1; }
     printf '%s\n' "$env_txt" | ssh "$host" 'sudo -u civoria -H sh -c "umask 077; cat > /opt/civoria/civoria-cli/.env"'
     echo ".env del servidor actualizado (Telegram y sesión del juego)"
@@ -47,7 +47,13 @@ fi
 ssh "$host" bash -s <<'REMOTO'
 set -euo pipefail
 sudo -u civoria -H sh -c 'cd /opt/civoria/civoria-cli && python3 civ.py estado' | head -1
-if sudo test -s /etc/default/civoria-bot.env; then
+codex=""
+if sudo grep -q '^CIVORIA_AGENT=codex' /opt/civoria/civoria-cli/.env; then
+    codex=1  # Codex no se instala desde aquí: su sesión hay que iniciarla a mano
+    sudo -u civoria -H sh -c 'PATH=/opt/civoria/.local/bin:$PATH command -v codex' >/dev/null ||
+        echo "Aviso: CIVORIA_AGENT=codex, pero el usuario civoria no tiene Codex. Instálalo para él e inicia sesión: sudo -u civoria -H codex login --device-auth" >&2
+fi
+if [ -n "$codex" ] || sudo test -s /etc/default/civoria-bot.env; then
     sudo systemctl enable -q civoria-bot
     sudo systemctl restart civoria-bot
     sleep 3

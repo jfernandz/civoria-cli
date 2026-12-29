@@ -9,7 +9,7 @@ Están **extraídas del código de la web de Civoria**, no de documentación ofi
 ```
 
 - Una orden mal formada devuelve «Orden no válida» y no cambia nada. Una bien formada **gasta agenda o dinero y casi nunca se puede deshacer**.
-- Cada orden aceptada queda apuntada en `verificadas.jsonl`: con eso se van marcando aquí.
+- Cada orden aceptada queda apuntada en `verificadas.jsonl`; `./civ.py probadas` las marca aquí.
 - Para lo que no tenga orden conocida o valores claros, usa `./civ.py pulsa` (ver README).
 
 ## Valores de los campos

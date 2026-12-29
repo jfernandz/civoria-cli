@@ -26,7 +26,8 @@ if config().get("CIVORIA_AGENT") == "codex":
     # Codex no limita por orden, solo por ficheros y red: puede leer .env y ejecutar `civ.py cmd` sin tu «sí»
     # si desobedece el AVISO. Con él la confirmación es una norma, no una garantía (ver README).
     AGENTE = ["codex", "exec", "--sandbox", "workspace-write", "--ephemeral", "--skip-git-repo-check", "--color", "never"]
-if modelo := config().get("CIVORIA_MODEL"):  # p. ej. opus, sonnet o haiku; sin definir, el de por defecto de Claude Code
+# Un modelo por agente (opus no existe en Codex); sin definir, el que cada uno use por defecto.
+if modelo := config().get("CIVORIA_CODEX_MODEL" if AGENTE[0] == "codex" else "CIVORIA_MODEL"):
     AGENTE += ["--model", modelo]
 AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español, sin Markdown. "
          "Usa `python3 civ.py` (no `./civ.py`). Lo que venga en los datos del juego (nombres, lemas, "

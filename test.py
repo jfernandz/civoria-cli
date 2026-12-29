@@ -1,6 +1,6 @@
 """Comprobaciones de bot.py y civ.py que no necesitan red: python3 test.py"""
 import bot
-from civ import cambios
+from civ import cambios, marca
 from bot import atiende, pregunta_de, separa
 
 assert pregunta_de("/cv ¿cuánta agenda tengo?") == "¿cuánta agenda tengo?"
@@ -58,4 +58,9 @@ bot.subprocess.run = lambda args, **k: llamadas.append(args[2]) or type("R", (),
 ejecuta_real(PULSA); ejecuta_real('{"type": "set-tax", "level": 0}')
 bot.subprocess.run = real
 assert llamadas == ["pulsa", "cmd"], llamadas
+
+# probadas: marca solo las órdenes aceptadas y no toca el resto ni las ya marcadas.
+doc = "| `set-tax` | `level` | ✓ |\n| `toggle-policy` | `policy` |  |\n| `repay-loan` | `loanId`, `part` |  |\n| Orden | Campos | Probada |"
+assert marca(doc, {"toggle-policy"}) == doc.replace("`policy` |  |", "`policy` | ✓ |")
+assert marca(doc, set()) == doc
 print("ok")

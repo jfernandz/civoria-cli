@@ -20,6 +20,7 @@
   ./civ.py cmd JSON        envía una orden al juego (gasta de verdad): ver COMANDOS.md
   ./civ.py sniff           graba lo que el juego recibe mientras juegas (Ctrl-C para parar)
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
+  ./civ.py probadas        marca en COMANDOS.md las órdenes de verificadas.jsonl (y de stdin) como probadas
   ./civ.py cookie          imprime CIVORIA_SESSION=... para usar estado/get/snap sin navegador
 
 Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
@@ -35,7 +36,6 @@ except ImportError:  # en un servidor sin navegador basta el modo cookie (CIVORI
 
 AQUI = Path(__file__).parent
 SNAPS = AQUI / "snapshots"
-SIN_VENTANA = False  # True cuando se abre un Chromium propio (sin_ventana)
 PUERTO = 9222  # shortcut: puerto fijo, cámbialo si ya tienes otro Chromium en depuración
 JUGAR = "https://civoria.es/jugar"
 RUTAS_SNAP = ["/api/game", "/api/sync", "/api/nation", "/api/nation/me", "/api/elections",
@@ -248,8 +248,8 @@ def cmd_click(ctx, a):
 
 
 def pulsa(el):
-    # En el navegador sin ventana el clic de ratón espera fotogramas que no llegan (FRENO_3D): se pulsa desde la página.
-    el.evaluate("e => e.click()") if SIN_VENTANA else el.click()
+    # Desde la página, no con el ratón: sin ventana el clic de ratón espera fotogramas que no llegan (FRENO_3D).
+    el.evaluate("e => e.click()")
 
 
 def ir(page, ruta):
@@ -288,6 +288,23 @@ def cmd_pulsa(ctx, a):
         page.wait_for_timeout(1500)
     print("\n".join(cambios(antes, api(page, "/api/game"))) or "No ha cambiado ningún indicador principal.")
     print("Botones ahora en pantalla: " + " | ".join(t for _, t in page.evaluate(BOTONES))[:600])
+
+
+def marca(doc, tipos):
+    """COMANDOS.md con ✓ en la columna «Probada» de las órdenes de `tipos`; nunca quita una marca."""
+    return "\n".join(l[:-2] + "✓ |" if l.endswith("|  |") and l.split("`")[1:2] and l.split("`")[1] in tipos else l
+                     for l in doc.split("\n"))
+
+
+def cmd_probadas(a):
+    lineas = [] if sys.stdin.isatty() else sys.stdin.read().splitlines()
+    if (AQUI / "verificadas.jsonl").exists():
+        lineas += (AQUI / "verificadas.jsonl").read_text().splitlines()
+    tipos = {json.loads(l).get("type") for l in lineas if l.strip()}
+    doc = (AQUI / "COMANDOS.md").read_text()
+    nuevo = marca(doc, tipos)
+    (AQUI / "COMANDOS.md").write_text(nuevo)
+    print(f"{nuevo.count('✓ |') - doc.count('✓ |')} órdenes nuevas marcadas como probadas")
 
 
 def cmd_shot(ctx, a):
@@ -373,8 +390,6 @@ def cmd_tg(a):
 def sin_ventana(p, sesion, a):
     """Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta órdenes enviadas
     desde su web: para cmd basta una página ligera suya; los paneles necesitan el juego entero."""
-    global SIN_VENTANA
-    SIN_VENTANA = True
     browser = p.chromium.launch(executable_path=navegador())
     try:
         ctx = browser.new_context(viewport={"width": 390, "height": 700})
@@ -396,7 +411,7 @@ def sin_ventana(p, sesion, a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie"):
+    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie", "probadas"):
         sub.add_parser(nombre)
     sub.add_parser("get").add_argument("rutas", nargs="+")
     pc = sub.add_parser("click")
@@ -408,8 +423,8 @@ def main():
     sub.add_parser("pulsa").add_argument("json", help="panel y botones que pulsar, en JSON")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
-    if a.cmd == "tg":  # no necesita la ventana del juego
-        return cmd_tg(a)
+    if a.cmd in ("tg", "probadas"):  # no necesitan la ventana del juego
+        return globals()[f"cmd_{a.cmd}"](a)
     if a.cmd in ("estado", "get", "snap") and config().get("CIVORIA_SESSION"):
         return globals()[f"cmd_{a.cmd}"](None, a)
     if sync_playwright is None:

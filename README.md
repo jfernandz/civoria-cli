@@ -55,6 +55,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `click TEXTO [--en FILA]` | Pulsa un botón de la pantalla actual |
 | `sniff` | Graba en `snapshots/<fecha>.jsonl` lo que el juego envía y recibe mientras juegas; Ctrl-C para parar. Sirve para descubrir rutas y órdenes nuevas |
 | **Avisos** | |
+| `probadas` | Marca en `COMANDOS.md` las órdenes que el juego ha aceptado (`verificadas.jsonl`, y lo que llegue por stdin, p. ej. el del servidor) |
 | `tg [TEXTO]` | Te manda a Telegram `TEXTO`, o lo que le llegue por stdin. No necesita la ventana |
 
 `login` y `snap` escriben en `yo.json` quién eres en el juego (personaje, partido, pueblo), para que un agente lo sepa sin preguntártelo. No lleva tu correo ni credenciales.
@@ -82,7 +83,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
-**Con Codex en vez de Claude:** pon `CIVORIA_AGENT=codex` en tu `.env`. `CIVORIA_MODEL` vale para el agente que esté activo: quítalo o pon un modelo de Codex, porque con uno de Claude (`opus`) Codex no arranca. En el servidor tienes que instalar Codex e iniciar sesión tú como usuario `civoria` (`codex login --device-auth`); `deploy.sh` no lo hace. Probado en local, no en un servidor.
+**Con Codex en vez de Claude:** pon `CIVORIA_AGENT=codex` en tu `.env`. Su modelo se elige aparte, con `CIVORIA_CODEX_MODEL`. En el servidor tienes que instalar Codex e iniciar sesión tú como usuario `civoria` (`codex login --device-auth`); `deploy.sh` no lo hace, pero avisa si falta. Probado en local, no en un servidor.
 
 Con Codex **el agente tiene más libertad**. Claude Code permite limitarlo a una lista de órdenes concretas de solo lectura, y eso es lo que impide que un texto malicioso de la partida le haga actuar sin tu «sí». Codex aísla por ficheros y red. Tiene reglas por orden (`.rules`), pero solo sirven para prohibir órdenes concretas, no para permitir únicamente una lista, así que basta llamar a `civ.py` de otra forma para esquivarlas; y en la prueba hecha (reglas de proyecto, proyecto de confianza, Codex 0.180) ni siquiera bloquearon la orden prohibida. Por eso: puede leer `.env` y, si puede ejecutar `civ.py` para leer, también puede ejecutar `civ.py cmd`, `pulsa` o `tg`. Se le dan las mismas instrucciones, pero la confirmación de `/cv si` pasa de ser una garantía a depender de que las obedezca.
 
