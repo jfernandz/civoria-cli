@@ -82,7 +82,9 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
-**Con otro agente (Codex u otro):** no está implementado ni probado. El cambio sería la orden `AGENTE` de `bot.py`, pero ojo con los permisos: aquí el agente está limitado a una lista de órdenes concretas de solo lectura, y eso es lo que impide que un texto malicioso de la partida le haga actuar sin tu «sí». Codex aísla por ficheros y red, no por orden: si puede ejecutar `civ.py` para leer, también puede ejecutar `civ.py cmd`, `pulsa` o `tg`. Con él, la confirmación de `/cv si` dejaría de ser una garantía y pasaría a depender de que el agente obedezca sus instrucciones.
+**Con Codex en vez de Claude:** pon `CIVORIA_AGENT=codex` en tu `.env`. `CIVORIA_MODEL` vale para el agente que esté activo: quítalo o pon un modelo de Codex, porque con uno de Claude (`opus`) Codex no arranca. En el servidor tienes que instalar Codex e iniciar sesión tú como usuario `civoria` (`codex login --device-auth`); `deploy.sh` no lo hace. Probado en local, no en un servidor.
+
+Con Codex **el agente tiene más libertad**. Claude Code permite limitarlo a una lista de órdenes concretas de solo lectura, y eso es lo que impide que un texto malicioso de la partida le haga actuar sin tu «sí». Codex aísla por ficheros y red, no por orden: puede leer `.env` y, si puede ejecutar `civ.py` para leer, también puede ejecutar `civ.py cmd`, `pulsa` o `tg`. Se le dan las mismas instrucciones, pero la confirmación de `/cv si` pasa de ser una garantía a depender de que las obedezca.
 
 Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` en los 10 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
 

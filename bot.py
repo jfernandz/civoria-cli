@@ -22,6 +22,10 @@ PERMISOS = {"permissions": {
 # dontAsk: lo que no esté permitido se deniega sin esperar a nadie. --tools quita del todo editar, web y subagentes.
 AGENTE = ["claude", "-p", "--permission-mode", "dontAsk", "--tools", "Bash,Read,Grep", "--max-turns", "20",
           "--settings", json.dumps(PERMISOS)]
+if config().get("CIVORIA_AGENT") == "codex":
+    # Codex no limita por orden, solo por ficheros y red: puede leer .env y ejecutar `civ.py cmd` sin tu «sí»
+    # si desobedece el AVISO. Con él la confirmación es una norma, no una garantía (ver README).
+    AGENTE = ["codex", "exec", "--sandbox", "workspace-write", "--ephemeral", "--skip-git-repo-check", "--color", "never"]
 if modelo := config().get("CIVORIA_MODEL"):  # p. ej. opus, sonnet o haiku; sin definir, el de por defecto de Claude Code
     AGENTE += ["--model", modelo]
 AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español, sin Markdown. "
