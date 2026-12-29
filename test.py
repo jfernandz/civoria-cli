@@ -95,6 +95,10 @@ bot.responde = lambda p: "NOTA: a\nPropongo.\nORDEN: {\"type\": \"x\"}"   # nota
 r, pend = atiende("haz x", None, 3000)
 assert pend[0] == '{"type": "x"}' and "Anotado: a" in r and "Propuesta:" in r
 
+# Formato: el Markdown permitido pasa a HTML de Telegram y lo demás se escapa.
+assert bot.html("**Ojo**: 2 < 3 y `set-tax`\nPropuesta: {\"a\": 1}") == '<b>Ojo</b>: 2 &lt; 3 y <code>set-tax</code>\nPropuesta: <code>{"a": 1}</code>'
+assert bot.html("```json\n{1}\n``` y ** suelto `") == "<pre>{1}\n</pre> y ** suelto `"
+
 # Dos bots: con CIVORIA_BOT_TOKEN se escucha en ese, se limpia el menú del de avisos y vale texto sin /cv.
 llamadas, cola = [], [[{"update_id": 10, "callback_query": {"id": "q", "data": "si:1", "message": {"chat": {"id": 5}}}},
                        {"update_id": 11, "callback_query": {"id": "q", "data": "si:1", "message": {"chat": {"id": 666}}}}], [{"update_id": 7, "message": {"chat": {"id": 5}, "text": "hola"}},
@@ -137,6 +141,7 @@ assert civ.novedades(g, visto, 1, pr)[0] == ["Prensa: rara"]
 assert civ.novedades(g, visto, 2, pr)[0] == ["Prensa: Debate: gana Aroa", "Prensa: rara"]
 assert civ.novedades(g, visto, 3, pr)[0][-1] == "Prensa: El IBI pasa del nivel 0 al 1" and civ.novedades(g, visto, 3)[1]["prensa"] == "2026-01-01"
 
+bot.telegram = lambda *a, **k: (_ for _ in ()).throw(SystemExit("400"))  # Telegram rechaza el formato: sale en plano
 bot.tg, bot.atiende = tg_falso, lambda p, pend, ahora: (f"eco {p}", None)
 bot.config = lambda: {"CIVORIA_BOT_TOKEN": "JUEGO", "TELEGRAM_BOT_TOKEN": "AVISOS", "TELEGRAM_CHAT_ID": "5"}
 import contextlib, io
