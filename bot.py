@@ -151,7 +151,9 @@ def tg(token, metodo, **params):
 
 def main():
     conf = config()
-    token, chat = conf["TELEGRAM_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]
+    # Bot propio para jugar, si lo hay; si no, se comparte el de avisos (TELEGRAM_BOT_TOKEN), como siempre.
+    propio = bool(conf.get("CIVORIA_BOT_TOKEN"))
+    token, chat = conf.get("CIVORIA_BOT_TOKEN") or conf["TELEGRAM_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]
     # Al arrancar se salta lo pendiente: no se contesta a preguntas viejas ni se repite una que hizo caer el bot.
     viejo = tg(token, "getUpdates", offset=-1)
     offset = viejo[-1]["update_id"] + 1 if viejo else 0
@@ -160,17 +162,25 @@ def main():
     menu += [{"command": "cv", "description": "Civoria: pregunta por tu partida o pide una acción"},
              {"command": "civoria", "description": "Civoria: lo mismo que /cv"}]
     tg(token, "setMyCommands", commands=json.dumps(menu))
+    if propio and conf.get("TELEGRAM_BOT_TOKEN"):  # el bot de avisos ya no atiende /cv: fuera de su menú
+        avisos = conf["TELEGRAM_BOT_TOKEN"]
+        resto = [c for c in tg(avisos, "getMyCommands") if c["command"] not in ("cv", "civoria")]
+        tg(avisos, "setMyCommands", commands=json.dumps(resto)) if resto else tg(avisos, "deleteMyCommands")
     pendiente = None
     while True:
         for u in tg(token, "getUpdates", offset=offset, timeout=50):
             offset = u["update_id"] + 1
             m = u.get("message") or {}
-            pregunta = pregunta_de(m.get("text") or "")
+            texto = (m.get("text") or "").strip()
+            pregunta = pregunta_de(texto)
+            if propio and pregunta is None and texto and not texto.startswith("/"):
+                pregunta = texto  # en su propio chat no hace falta escribir /cv delante
             if str(m.get("chat", {}).get("id")) != chat or pregunta is None:
                 continue  # ni otros chats ni otros comandos
             tg(token, "sendChatAction", chat_id=chat, action="typing")
-            r, pendiente = atiende(pregunta, pendiente, time.time())
-            print(f"> {pregunta}\n{r}\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
+            t0 = time.time()
+            r, pendiente = atiende(pregunta, pendiente, t0)
+            print(f"> {pregunta}\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
             for i in range(0, len(r), 4096):  # límite de Telegram por mensaje
                 tg(token, "sendMessage", chat_id=chat, text=r[i:i + 4096])
 

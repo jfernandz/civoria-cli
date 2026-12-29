@@ -20,7 +20,7 @@ Ideas acordadas y aún sin hacer. Lo hecho se borra de aquí.
 
 **Cómo vigilar.** Una orden `civ.py vigila` que lee `/api/game` una vez, compara con lo último visto (fichero de estado) y avisa de lo nuevo; la lanza un temporizador de systemd, no un bucle propio.
 
-**Estado (29-12-2026).** Idea aprobada; se implementa en la próxima sesión. Antes de escribir código, confirmar con el usuario el cambio de la norma de no sondear y la frecuencia (propuesta: una consulta cada 30 minutos).
+**Estado (29-12-2026).** Hecho: `bot.py` usa `CIVORIA_BOT_TOKEN` si existe y, si no, el de avisos. Falta todo lo demás: `civ.py vigila`, `alertas.jsonl`, el nivel de detalle y pasar los avisos al agente. Antes de escribirlo, confirmar con el usuario el cambio de la norma de no sondear y la frecuencia (propuesta: una consulta cada 30 minutos).
 
 **Pendiente de decidir antes de hacerlo:**
 

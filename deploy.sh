@@ -38,7 +38,7 @@ REMOTO
 
 if [ "${2:-}" = "--env" ]; then
     # Se arma entero aquí antes de enviar: si falta algo, el .env del servidor no se toca.
-    env_txt=$(grep -E '^(TELEGRAM_(BOT_TOKEN|CHAT_ID)|CIVORIA_(AGENT|CLAUDE_MODEL|CODEX_MODEL))=' .env && ./civ.py cookie)
+    env_txt=$(grep -E '^(TELEGRAM_(BOT_TOKEN|CHAT_ID)|CIVORIA_(BOT_TOKEN|AGENT|CLAUDE_MODEL|CODEX_MODEL))=' .env && ./civ.py cookie)
     [ "$(printf '%s\n' "$env_txt" | grep -cE '^TELEGRAM_(BOT_TOKEN|CHAT_ID)=')" -eq 2 ] || { echo "Faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID en .env" >&2; exit 1; }
     printf '%s\n' "$env_txt" | ssh "$host" 'sudo -u civoria -H sh -c "umask 077; cat > /opt/civoria/civoria-cli/.env"'
     echo ".env del servidor actualizado (Telegram y sesión del juego)"

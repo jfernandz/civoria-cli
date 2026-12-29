@@ -82,4 +82,27 @@ assert "Conversación reciente" not in bot.contexto(2000 + 3601)   # pasada una 
 bot.responde = lambda p: "NOTA: a\nPropongo.\nORDEN: {\"type\": \"x\"}"   # nota y orden a la vez
 r, pend = atiende("haz x", None, 3000)
 assert pend[0] == '{"type": "x"}' and "Anotado: a" in r and "Propuesta:" in r
+
+# Dos bots: con CIVORIA_BOT_TOKEN se escucha en ese, se limpia el menú del de avisos y vale texto sin /cv.
+llamadas, cola = [], [[{"update_id": 7, "message": {"chat": {"id": 5}, "text": "hola"}},
+                       {"update_id": 8, "message": {"chat": {"id": 5}, "text": "/start"}},
+                       {"update_id": 9, "message": {"chat": {"id": 666}, "text": "intruso"}}]]
+def tg_falso(token, metodo, **p):
+    llamadas.append((token, metodo, p.get("text")))
+    if metodo == "getUpdates" and "timeout" in p:
+        if not cola:
+            raise KeyboardInterrupt
+        return cola.pop()
+    return [{"command": "cv"}, {"command": "temp"}] if metodo == "getMyCommands" else []
+bot.tg, bot.atiende = tg_falso, lambda p, pend, ahora: (f"eco {p}", None)
+bot.config = lambda: {"CIVORIA_BOT_TOKEN": "JUEGO", "TELEGRAM_BOT_TOKEN": "AVISOS", "TELEGRAM_CHAT_ID": "5"}
+import contextlib, io
+with contextlib.redirect_stdout(io.StringIO()):
+    try:
+        bot.main()
+    except KeyboardInterrupt:
+        pass
+assert ("JUEGO", "sendMessage", "eco hola") in llamadas                      # texto sin /cv, por el bot de juego
+assert [l for l in llamadas if l[1] == "sendMessage"] == [("JUEGO", "sendMessage", "eco hola")]   # ni /start ni el intruso
+assert ("AVISOS", "setMyCommands", None) in llamadas and not any(l[0] == "AVISOS" and l[1] == "getUpdates" for l in llamadas)
 print("ok")
