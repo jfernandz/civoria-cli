@@ -8,7 +8,8 @@ Civoria no tiene API pública documentada, pero el juego habla con su servidor e
 
 En tu equipo (Linux; en Windows y macOS debería funcionar, pero no está probado):
 
-- [`uv`](https://docs.astral.sh/uv/), que instala Playwright solo la primera vez.
+- [`uv`](https://docs.astral.sh/uv/), que instala Python 3.11+ y Playwright solos la primera vez (las dependencias van declaradas en la cabecera de `civ.py`). `bot.py` solo usa la biblioteca estándar.
+- Para desplegar: `bash`, `ssh` y `git`.
 - Chromium, Chrome o Edge. Se busca en el `PATH` y en las rutas habituales; si está en otro sitio, indícalo con `CIVORIA_BROWSER=<ruta>` en el entorno o en `.env`.
 - En Windows las órdenes se escriben `uv run civ.py <orden>` en lugar de `./civ.py <orden>`.
 
@@ -112,7 +113,7 @@ Desde cero, para otra persona:
 5. Dale a Claude Code su credencial en el servidor (más abajo) y vuelve a ejecutar `./deploy.sh servidor`.
 6. Escribe `/cv` a tu bot.
 
-`deploy.sh` es un script de Bash que usa `ssh`: en Windows ejecútalo desde WSL o Git Bash. El servidor tiene que ser Debian (o derivada) con `sudo`, `git`, `python3-venv` y `chromium`; se despliega igual la primera vez que tras un cambio:
+`deploy.sh` es un script de Bash que usa `ssh`: en Windows ejecútalo desde WSL o Git Bash. El servidor tiene que ser Debian (o derivada) con systemd, `sudo`, `git`, `curl`, Python 3.11 o posterior con `python3-venv`, y `chromium` (`sudo apt install git curl python3-venv chromium`). `deploy.sh` lo comprueba y se para si falta algo; lo demás (Claude Code y Playwright) lo instala él; se despliega igual la primera vez que tras un cambio:
 
 ```sh
 ./deploy.sh servidor --env   # primera vez, y cuando caduque la cookie (con la ventana del juego abierta)

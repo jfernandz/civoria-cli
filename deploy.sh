@@ -16,6 +16,11 @@ fi
 ssh "$host" REPO="$REPO" bash -s <<'REMOTO'
 set -euo pipefail
 dir=/opt/civoria/civoria-cli
+# Requisitos del servidor: se comprueban, no se instalan (es tu máquina).
+falta=""
+for c in git curl python3 sudo systemctl; do command -v "$c" >/dev/null || falta="$falta $c"; done
+python3 -c 'import sys, venv, ensurepip; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || falta="$falta python3-venv(>=3.11)"
+[ -z "$falta" ] || { echo "Faltan en el servidor:$falta. En Debian: sudo apt install git curl python3-venv chromium" >&2; exit 1; }
 # Usuario propio sin sudo: el agente no corre con tu cuenta.
 getent passwd civoria >/dev/null || sudo useradd --system --create-home --home-dir /opt/civoria --shell /usr/sbin/nologin civoria
 sudo chmod 750 /opt/civoria
