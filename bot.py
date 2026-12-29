@@ -131,9 +131,9 @@ def ejecuta(orden):
 def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
     si = pregunta.lower().strip(" .!,")
-    if si in ("si", "sí") or (pendiente and si in SIES):
-        if not pendiente or ahora - pendiente[1] > CADUCA:
-            return f"No hay ninguna propuesta pendiente (caducan a los {CADUCA // 60} minutos).", None
+    if pendiente and si in SIES:  # sin propuesta, un «sí» es una respuesta más para el agente
+        if ahora - pendiente[1] > CADUCA:
+            return f"Esa propuesta ha caducado (duran {CADUCA // 60} minutos). Pídemela otra vez.", None
         r = ejecuta(pendiente[0])
         HISTORIA.append((ahora, f"sí (enviada {pendiente[0]})", r[:600]))
         return r, None
