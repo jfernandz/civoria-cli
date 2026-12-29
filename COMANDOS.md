@@ -14,6 +14,32 @@ Valores sacados del código y aún sin probar:
 
 El identificador de una decisión es `<eventId>@<day>`, con los valores de `state.decision` y `state.queue` en `/api/game`. Los `projectId`, `loanId` e `id` de iniciativas salen también de `/api/game`.
 
+## Valores de los campos
+
+Sacados de los catálogos del código de la web. Salvo los de las órdenes probadas, **sin comprobar**: a qué campo corresponde cada lista es una deducción por el nombre.
+
+| Campo | Valores |
+|---|---|
+| `group` | `young`, `families`, `seniors`, `business` |
+| `policy` | `cleaning`, `police`, `shuttle`, `shop-aid`, `youth` |
+| `building` | `park`, `sports-centre`, `commercial-zone`, `housing`, `health-centre`, `industrial`, `solar`, `cherry-coop`, `cultural-centre`, `nursery`, `school`, `high-school`, `library`, `care-home`, `station`, `police-station`, `farm`, `open-court`, `swimming-pool`, `football-pitch`, `fire-station`, `cemetery`, `clinic` |
+| `size` (de `rezone-land`) | `small`, `medium`, `large` (en otro catálogo aparece `big`) |
+| `topic` | `accounts` (o `deficit`), `services`, `jobs`, `environment` |
+| `motion`, `condition` | `health`, `sport`, `park`, `housing`, `commerce`, `lower-tax` |
+| `promise`, `items` | `health`, `sport`, `housing`, `lower-tax`, `green`, `jobs`, `park`, `culture` |
+| `action` (de `campaign-action`) | `door-to-door`, `rally`, `social-media`, `mailing`, `sector-meeting`, `radio-debate`, `fundraiser` |
+| `collective` | `ampa`, `mayores`, `comercio`, `jovenes` |
+| `tone` | `data`, `attack`, `close` |
+| `way` (de `opposition-clue`) | `papers`, `neighbours`, `insider` |
+| `area` (de `pact-offer`) | `hacienda`, `trabajo`, `educacion`, `fomento` |
+| `answer` (de `private-answer`) | `yes`, `terms`, `no` |
+| `answer` (de `answer-initiative`) | `answer`, `reject`; el de aceptar una moción no se ha visto |
+| `event` | `<asunto>@<día>`, como en `state.decision` |
+
+No se han encontrado los valores de `kind` (`street-works`), `approach`, `stance`, `theme`, `tents`, `proposal`, `part`, `zone`, `file` ni `line`. Los `id`, `projectId`, `parcelId`, `loanId`, `to`, `from` y `party` son identificadores que salen del estado de la partida (`./civ.py get /api/game`).
+
+Cada orden que el juego acepta queda apuntada en `verificadas.jsonl`, para ir marcando aquí las que funcionan.
+
 ## Decisiones y cuentas
 
 | Orden | Campos |

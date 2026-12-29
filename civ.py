@@ -202,6 +202,8 @@ def cmd_cmd(ctx, a):
     antes = api(page, "/api/game")
     r = api(page, "/api/game/command", {"cmd": orden})
     print("Hecho.")
+    with open(AQUI / "verificadas.jsonl", "a") as f:  # qué órdenes acepta el juego de verdad; ver COMANDOS.md
+        f.write(json.dumps(orden, ensure_ascii=False) + "\n")
     for e in r.get("events", []):
         print(e.get("message", e))
     print("\n".join(cambios(antes, r)) or "No ha cambiado ningún indicador principal.")

@@ -4,3 +4,4 @@ snapshots/
 yo.json
 .env
 __pycache__/
+verificadas.jsonl
