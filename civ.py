@@ -10,6 +10,8 @@
   ./civ.py snap            guarda el estado completo de la partida en snapshots/
   ./civ.py estado          resumen corto: popularidad, agenda, encuesta, investidura, últimos eventos
   ./civ.py get RUTA...     pide rutas de la API con tu sesión, p. ej. /api/game
+  ./civ.py panel PESTAÑA [SUBPESTAÑA]  abre un panel (solo pulsa pestañas) y saca su texto
+  ./civ.py pulsa JSON      abre un panel y pulsa botones (gasta de verdad): ver README
   ./civ.py ui              lista los botones visibles
   ./civ.py text            todo el texto de la pantalla (esperas, avisos, explicaciones)
   ./civ.py click TEXTO     pulsa el botón cuyo texto es (o empieza por) TEXTO
@@ -20,8 +22,8 @@
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
   ./civ.py cookie          imprime CIVORIA_SESSION=... para usar estado/get/snap sin navegador
 
-Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador, y cmd
-abre un Chromium sin ventana solo mientras dura la orden.
+Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
+pulsa usan la ventana del juego si está abierta; si no, un Chromium sin ventana mientras dura la orden.
 """
 import argparse, json, os, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
@@ -33,7 +35,7 @@ except ImportError:  # en un servidor sin navegador basta el modo cookie (CIVORI
 
 AQUI = Path(__file__).parent
 SNAPS = AQUI / "snapshots"
-SIN_VENTANA = False  # True cuando main() abre su propio Chromium (servidor)
+SIN_VENTANA = False  # True cuando se abre un Chromium propio (sin_ventana)
 PUERTO = 9222  # shortcut: puerto fijo, cámbialo si ya tienes otro Chromium en depuración
 JUGAR = "https://civoria.es/jugar"
 RUTAS_SNAP = ["/api/game", "/api/sync", "/api/nation", "/api/nation/me", "/api/elections",
@@ -71,7 +73,7 @@ def conecta(p, lanzar):
         return p.chromium.connect_over_cdp(url)
     except Error:
         if not lanzar:
-            sys.exit("No hay ventana abierta: ejecuta ./civ.py login")
+            return None
     # Navegador normal, no "automatizado": el login y el captcha los pasas tú.
     subprocess.Popen([navegador(), f"--remote-debugging-port={PUERTO}", f"--user-data-dir={AQUI / 'profile'}",
                       "--no-first-run", "about:blank"],
@@ -368,6 +370,29 @@ def cmd_tg(a):
     print("Enviado a Telegram")
 
 
+def sin_ventana(p, sesion, a):
+    """Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta órdenes enviadas
+    desde su web: para cmd basta una página ligera suya; los paneles necesitan el juego entero."""
+    global SIN_VENTANA
+    SIN_VENTANA = True
+    browser = p.chromium.launch(executable_path=navegador())
+    try:
+        ctx = browser.new_context(viewport={"width": 390, "height": 700})
+        ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
+                          "secure": True, "httpOnly": True, "sameSite": "Lax"}])
+        if a.cmd != "cmd":
+            ctx.add_init_script(FRENO_3D)
+        page = ctx.new_page()
+        page.goto("https://civoria.es/normas" if a.cmd == "cmd" else JUGAR)
+        if a.cmd != "cmd":  # pantalla de bienvenida: el botón dice «Levantando el pueblo…» hasta que se puede entrar
+            page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
+            page.locator("button.lobby-enter").evaluate("e => e.click()")
+            page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
+        globals()[f"cmd_{a.cmd}"](ctx, a)
+    finally:
+        browser.close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -390,29 +415,13 @@ def main():
     if sync_playwright is None:
         sys.exit("Esta orden necesita el navegador (Playwright). Sin él solo funcionan estado, get y snap con CIVORIA_SESSION, y tg.")
     with sync_playwright() as p:
-        if a.cmd in ("cmd", "panel", "pulsa") and (sesion := config().get("CIVORIA_SESSION")):
-            # Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta órdenes
-            # enviadas desde su web: para cmd basta una página ligera suya; los paneles necesitan el juego entero.
-            browser = p.chromium.launch(executable_path=navegador())
-            try:
-                global SIN_VENTANA
-                SIN_VENTANA = True
-                ctx = browser.new_context(viewport={"width": 390, "height": 700})
-                ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
-                                  "secure": True, "httpOnly": True, "sameSite": "Lax"}])
-                if a.cmd != "cmd":
-                    ctx.add_init_script(FRENO_3D)
-                page = ctx.new_page()
-                page.goto("https://civoria.es/normas" if a.cmd == "cmd" else JUGAR)
-                if a.cmd != "cmd":  # pantalla de bienvenida: el botón dice «Levantando el pueblo…» hasta que se puede entrar
-                    page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
-                    page.locator("button.lobby-enter").evaluate("e => e.click()")
-                    page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
-                return globals()[f"cmd_{a.cmd}"](ctx, a)
-            finally:
-                browser.close()
         browser = conecta(p, lanzar=a.cmd in ("login", "open"))
-        globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
+        if browser:  # si ya tienes el juego abierto, se usa esa ventana
+            return globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
+        sesion = config().get("CIVORIA_SESSION")
+        if not sesion or a.cmd not in ("cmd", "panel", "pulsa"):
+            sys.exit("No hay ventana abierta: ejecuta ./civ.py login")
+        sin_ventana(p, sesion, a)
 
 
 if __name__ == "__main__":

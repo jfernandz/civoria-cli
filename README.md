@@ -115,7 +115,7 @@ bot:  Frente de alcaldes: Plantarte con los alcaldes
       Hecho. Día 1143 · popularidad 47.1 · agenda 8 · caja 187386 €
 ```
 
-El juego solo acepta órdenes enviadas desde su propia web, así que para cada una el servidor abre un Chromium sin ventana durante unos segundos y lo cierra. Las consultas normales no abren navegador.
+El juego solo acepta órdenes enviadas desde su propia web, así que, si no hay una ventana del juego abierta en esa máquina, para cada una se abre un Chromium sin ventana durante unos segundos y se cierra. Las consultas normales no abren navegador.
 
 El agente compone las órdenes a partir de [COMANDOS.md](COMANDOS.md), que no está verificado del todo: revisa la propuesta antes de decir que sí.
 
