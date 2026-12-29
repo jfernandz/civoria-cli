@@ -18,9 +18,10 @@ dir=/opt/civoria/civoria-cli
 # Usuario propio sin sudo: el agente no corre con tu cuenta.
 getent passwd civoria >/dev/null || sudo useradd --system --create-home --home-dir /opt/civoria --shell /usr/sbin/nologin civoria
 sudo chmod 750 /opt/civoria
-[ -d "$dir/.git" ] || sudo -u civoria -H git clone -q "$REPO" "$dir"
+# con sudo: /opt/civoria es privado y tu usuario no ve lo que hay dentro
+sudo test -d "$dir/.git" || sudo -u civoria -H git clone -q "$REPO" "$dir"
 sudo -u civoria -H git -C "$dir" pull -q --ff-only
-[ -x /opt/civoria/.local/bin/claude ] || sudo -u civoria -H bash -c 'cd ~ && curl -fsSL https://claude.ai/install.sh | bash' >/dev/null
+sudo test -x /opt/civoria/.local/bin/claude || sudo -u civoria -H bash -c 'cd ~ && curl -fsSL https://claude.ai/install.sh | bash' >/dev/null
 sudo install -m 644 "$dir/civoria-bot.service" /etc/systemd/system/civoria-bot.service
 sudo systemctl daemon-reload
 echo "Código: $(sudo -u civoria git -C "$dir" log --oneline -1) · Claude Code $(sudo -u civoria -H /opt/civoria/.local/bin/claude --version)"
