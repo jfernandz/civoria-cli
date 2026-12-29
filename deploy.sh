@@ -44,6 +44,14 @@ if [ "${2:-}" = "--env" ]; then
     echo ".env del servidor actualizado (Telegram y sesión del juego)"
 fi
 
+# Memoria compartida (notas.md): manda la del servidor, que es donde escribe el bot. La tuya solo sube si allí no hay.
+# shortcut: una nota añadida solo en tu equipo se pierde al desplegar; añádelas con `/cv recuerda` o antes del primer despliegue.
+if ssh "$host" 'sudo test -s /opt/civoria/civoria-cli/notas.md'; then
+    ssh "$host" 'sudo cat /opt/civoria/civoria-cli/notas.md' > notas.md
+elif [ -s notas.md ]; then
+    ssh "$host" 'sudo -u civoria -H sh -c "umask 077; cat > /opt/civoria/civoria-cli/notas.md"' < notas.md
+fi
+
 ssh "$host" bash -s <<'REMOTO'
 set -euo pipefail
 sudo -u civoria -H sh -c 'cd /opt/civoria/civoria-cli && python3 civ.py estado' | head -1

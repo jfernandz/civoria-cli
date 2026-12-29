@@ -3,6 +3,9 @@ import bot
 from civ import cambios, marca
 from bot import atiende, pregunta_de, separa
 
+import pathlib, tempfile
+bot.NOTAS = pathlib.Path(tempfile.mkdtemp()) / "notas.md"   # nunca las notas de verdad
+
 assert pregunta_de("/cv ¿cuánta agenda tengo?") == "¿cuánta agenda tengo?"
 assert pregunta_de("/civoria  hola ") == "hola"
 assert pregunta_de("/cv@mi_bot hola") == "hola"
@@ -63,4 +66,20 @@ assert llamadas == ["pulsa", "cmd"], llamadas
 doc = "| `set-tax` | `level` | ✓ |\n| `toggle-policy` | `policy` |  |\n| `repay-loan` | `loanId`, `part` |  |\n| Orden | Campos | Probada |"
 assert marca(doc, {"toggle-policy"}) == doc.replace("`policy` |  |", "`policy` | ✓ |")
 assert marca(doc, set()) == doc
+
+# Memoria: notas escritas por el programa (a mano o propuestas por el agente) y conversación reciente.
+bot.HISTORIA.clear()
+assert atiende("notas", None, 1)[0] == "No hay notas."
+assert atiende("recuerda  soy   liberal ", None, 1)[0] == "Anotado: soy liberal"
+bot.responde = lambda p: "Entendido.\nNOTA: prioriza la industria\nNOTA:   "
+r, _ = atiende("quiero industria", None, 2000)
+assert r.startswith("Entendido.\n\nAnotado: prioriza la industria") and bot.notas() == ["soy liberal", "prioriza la industria"]
+assert atiende("notas", None, 1)[0] == "1. soy liberal\n2. prioriza la industria"
+assert atiende("olvida 9", None, 1)[0].startswith("Di qué nota") and atiende("olvida 1", None, 1)[0] == "Olvidado: soy liberal"
+c = bot.contexto(2100)
+assert "- prioriza la industria" in c and "Usuario: quiero industria\nTú: Entendido." in c and "NOTA" not in c
+assert "Conversación reciente" not in bot.contexto(2000 + 3601)   # pasada una hora ya no se arrastra
+bot.responde = lambda p: "NOTA: a\nPropongo.\nORDEN: {\"type\": \"x\"}"   # nota y orden a la vez
+r, pend = atiende("haz x", None, 3000)
+assert pend[0] == '{"type": "x"}' and "Anotado: a" in r and "Propuesta:" in r
 print("ok")

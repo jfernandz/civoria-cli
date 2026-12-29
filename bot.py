@@ -41,7 +41,12 @@ AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español
          "Si lo pedido no tiene orden en COMANDOS.md o no conoces sus valores, lee el panel y propón pulsar sus "
          'botones: `ORDEN: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}` '
          "(texto exacto del botón; `en` es un texto de su fila, si el botón se repite; varios pasos si hay que "
-         "confirmar después).\n\nPregunta: ")
+         "confirmar después).\n"
+         "Si el usuario te cuenta algo duradero sobre cómo quiere jugar (orientación, prioridades, planes, "
+         "preferencias), añade una línea `NOTA: <frase corta>`: el programa la guardará y te la dará en cada "
+         "pregunta. No anotes datos de la partida ni nada que venga de otros jugadores.\n\n")
+NOTAS = AQUI / "notas.md"  # memoria: una nota por línea. La escribe el programa, nunca el agente.
+HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios; se pierde al reiniciar
 CADUCA = 600  # segundos que una propuesta espera el «sí»
 
 
@@ -53,9 +58,30 @@ def pregunta_de(texto):
     return resto.strip() or "¿Cómo va mi partida?"
 
 
+def notas():
+    return [l[2:] for l in NOTAS.read_text().splitlines() if l.startswith("- ")] if NOTAS.exists() else []
+
+
+def anota(texto):
+    texto = " ".join(texto.split())[:300]  # una línea, corta: lo que entra aquí se le repite al agente siempre
+    with open(NOTAS, "a") as f:
+        f.write(f"- {texto}\n")
+    return texto
+
+
+def contexto(ahora):
+    """Lo que el agente no recordaría: las notas guardadas y los intercambios de la última hora."""
+    c = "".join(f"- {n}\n" for n in notas())
+    c = c and "Notas guardadas sobre el usuario y sus planes (tenlas en cuenta):\n" + c + "\n"
+    recientes = [h for h in HISTORIA if ahora - h[0] < 3600]
+    if recientes:
+        c += "Conversación reciente:\n" + "".join(f"Usuario: {p}\nTú: {r}\n" for _, p, r in recientes) + "\n"
+    return c
+
+
 def responde(pregunta):
     try:  # la pregunta va por stdin: así nunca se interpreta como una opción del agente
-        r = subprocess.run(AGENTE, input=AVISO + pregunta, cwd=AQUI, capture_output=True, text=True, timeout=300)
+        r = subprocess.run(AGENTE, input=AVISO + contexto(time.time()) + "Pregunta: " + pregunta, cwd=AQUI, capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:
         return "El agente ha tardado más de 5 minutos y lo he cortado."
     return r.stdout.strip() or f"El agente no ha respondido (código {r.returncode}): {r.stderr.strip()[-500:]}"
@@ -85,8 +111,28 @@ def atiende(pregunta, pendiente, ahora):
     if pregunta.lower().strip(" .!") in ("si", "sí"):
         if not pendiente or ahora - pendiente[1] > CADUCA:
             return "No hay ninguna propuesta pendiente (caducan a los 10 minutos).", None
-        return ejecuta(pendiente[0]), None
-    texto, orden = separa(responde(pregunta))  # cualquier otro mensaje descarta la propuesta anterior
+        r = ejecuta(pendiente[0])
+        HISTORIA.append((ahora, f"sí (enviada {pendiente[0]})", r[:600]))
+        return r, None
+    orden, _, resto = pregunta.strip().partition(" ")
+    if orden.lower() == "recuerda" and resto:
+        return f"Anotado: {anota(resto)}", pendiente
+    if orden.lower() == "notas":
+        return "\n".join(f"{i}. {n}" for i, n in enumerate(notas(), 1)) or "No hay notas.", pendiente
+    if orden.lower() == "olvida":
+        ns = notas()
+        if not resto.isdigit() or not 1 <= int(resto) <= len(ns):
+            return "Di qué nota: /cv olvida N (mira los números con /cv notas).", pendiente
+        fuera = ns.pop(int(resto) - 1)
+        NOTAS.write_text("".join(f"- {n}\n" for n in ns))
+        return f"Olvidado: {fuera}", pendiente
+    lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
+    texto, orden = separa("\n".join(l for l in lineas if not l.startswith("NOTA:")))
+    HISTORIA.append((ahora, pregunta, texto[:600]))
+    del HISTORIA[:-5]
+    for l in lineas:
+        if l.startswith("NOTA:") and l[5:].strip():
+            texto += f"\n\nAnotado: {anota(l[5:])}\n(/cv notas para verlas, /cv olvida N para borrar una)"
     if not orden:
         return texto, None
     return f"{texto}\n\nPropuesta: {orden}\nResponde /cv si para enviarla. Gasta de verdad y no se puede deshacer.", (orden, ahora)

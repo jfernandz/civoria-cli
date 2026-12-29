@@ -83,6 +83,8 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
+**Memoria.** El agente arranca de cero en cada pregunta, así que el bot le da dos cosas: los intercambios de la última hora (hasta cinco) y las notas de `notas.md`, que no caducan. Las notas se añaden con `/cv recuerda <texto>` o las propone el propio agente cuando le cuentas algo duradero (tu orientación, tus planes); en ambos casos las escribe el programa y te lo dice. `/cv notas` las lista y `/cv olvida N` borra una. `notas.md` es privado (no va a git) y `deploy.sh` trae al equipo la copia del servidor, para que un agente local trabaje con lo mismo.
+
 Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` en los 10 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
 
 ```
@@ -167,7 +169,7 @@ No es una API oficial: puede cambiar sin aviso.
 - `.env` lleva el token de tu bot (con él cualquiera puede enviar mensajes como tu bot) y, en el servidor, `CIVORIA_SESSION`: quien la tenga puede actuar como tú en el juego. `deploy.sh` lo deja legible solo por el usuario `civoria`.
 - `sniff` no guarda lo que se envía a rutas `/auth/` (ahí va la contraseña).
 - Mientras la ventana está abierta, cualquier programa de tu equipo puede manejarla por el puerto 9222. Ciérrala cuando no la uses.
-- Con el bot, tus preguntas y los datos de tu partida pasan por Telegram y por Claude.
+- Con el bot, tus preguntas, tus notas y los datos de tu partida pasan por Telegram y por Claude (o Codex).
 
 ## Límites
 
