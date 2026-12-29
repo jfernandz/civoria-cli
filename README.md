@@ -82,6 +82,8 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
+**Con otro agente (Codex u otro):** no está implementado ni probado. El cambio sería la orden `AGENTE` de `bot.py`, pero ojo con los permisos: aquí el agente está limitado a una lista de órdenes concretas de solo lectura, y eso es lo que impide que un texto malicioso de la partida le haga actuar sin tu «sí». Codex aísla por ficheros y red, no por orden: si puede ejecutar `civ.py` para leer, también puede ejecutar `civ.py cmd`, `pulsa` o `tg`. Con él, la confirmación de `/cv si` dejaría de ser una garantía y pasaría a depender de que el agente obedezca sus instrucciones.
+
 Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` en los 10 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
 
 ```
