@@ -1,0 +1,19 @@
+[Unit]
+Description=Bot de Telegram de civoria-cli: /civoria (usuario civoria)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=civoria
+Group=civoria
+WorkingDirectory=/opt/civoria/civoria-cli
+# Claude Code se instala en el home del usuario. El fichero de entorno lleva CLAUDE_CODE_OAUTH_TOKEN.
+Environment=PATH=/opt/civoria/.local/bin:/usr/bin:/bin
+EnvironmentFile=/etc/default/civoria-bot.env
+ExecStart=/usr/bin/python3 bot.py
+Restart=always
+RestartSec=15
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

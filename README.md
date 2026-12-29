@@ -79,25 +79,25 @@ La cookie caduca a los 30 días de iniciar sesión; cuando `estado` diga que ha 
 - Al arrancar descarta los mensajes pendientes, y atiende las preguntas de una en una.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
-Necesita en el servidor: este repositorio, un `.env` con `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` y `CIVORIA_SESSION`, y Claude Code instalado y autenticado para el usuario que ejecuta el bot (`claude setup-token` genera un token de un año para `CLAUDE_CODE_OAUTH_TOKEN`). Ejemplo de servicio de systemd:
+### Despliegue
 
-```ini
-[Unit]
-Description=Bot de Telegram de civoria-cli
-After=network-online.target
-Wants=network-online.target
+`deploy.sh` lo monta en un servidor Debian al que llegues por SSH con `sudo`, y sirve igual para redesplegar tras un cambio:
 
-[Service]
-User=civoria
-WorkingDirectory=/home/civoria/civoria-cli
-EnvironmentFile=/etc/default/civoria-bot.env
-ExecStart=/usr/bin/python3 bot.py
-Restart=always
-RestartSec=15
-
-[Install]
-WantedBy=multi-user.target
+```sh
+./deploy.sh servidor --env   # primera vez, y cuando caduque la cookie (con la ventana del juego abierta)
+./deploy.sh servidor         # tras subir cambios: trae el código de GitHub y reinicia el bot
 ```
+
+Crea el usuario `civoria` (sin `sudo`), clona el repositorio en `/opt/civoria/civoria-cli`, instala Claude Code para ese usuario, instala el servicio `civoria-bot.service` y lo reinicia. Con `--env` escribe además el `.env` del servidor con tu Telegram y tu sesión del juego. Se puede ejecutar las veces que haga falta.
+
+Lo único que hay que hacer a mano, una vez al año, es darle a Claude Code su credencial. En tu equipo, `claude setup-token` genera un token; guárdalo en el servidor sin que se vea al pegarlo:
+
+```sh
+ssh -t servidor 'read -rsp "Token: " T && echo && echo "CLAUDE_CODE_OAUTH_TOKEN=$T" | sudo install -m 600 /dev/stdin /etc/default/civoria-bot.env'
+./deploy.sh servidor
+```
+
+Para ver qué hace: `ssh servidor journalctl -u civoria-bot -n 30`.
 
 ## Rutas conocidas de la API
 

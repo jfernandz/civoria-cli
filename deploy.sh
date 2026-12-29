@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Despliega o actualiza el bot en un servidor Debian por SSH (necesita sudo allí).
+#   ./deploy.sh HOST          instala lo que falte, trae el código de GitHub y reinicia el bot
+#   ./deploy.sh HOST --env    además reescribe su .env: Telegram (de tu .env) y la sesión del juego
+#                             (de la ventana abierta). Hazlo la primera vez y cuando caduque la cookie.
+set -euo pipefail
+host=${1:?Uso: ./deploy.sh HOST [--env]}
+cd "$(dirname "$0")"
+REPO=https://github.com/jfernandz/civoria-cli.git  # se despliega lo que hay subido, no tu copia local
+
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse '@{u}' 2>/dev/null)" ] || [ -n "$(git status --porcelain)" ]; then
+    echo "Aviso: tienes cambios sin subir; el servidor recibirá lo que hay en GitHub." >&2
+fi
+
+ssh "$host" REPO="$REPO" bash -s <<'REMOTO'
+set -euo pipefail
+dir=/opt/civoria/civoria-cli
+# Usuario propio sin sudo: el agente no corre con tu cuenta.
+getent passwd civoria >/dev/null || sudo useradd --system --create-home --home-dir /opt/civoria --shell /usr/sbin/nologin civoria
+sudo chmod 750 /opt/civoria
+[ -d "$dir/.git" ] || sudo -u civoria -H git clone -q "$REPO" "$dir"
+sudo -u civoria -H git -C "$dir" pull -q --ff-only
+[ -x /opt/civoria/.local/bin/claude ] || sudo -u civoria -H bash -c 'cd ~ && curl -fsSL https://claude.ai/install.sh | bash' >/dev/null
+sudo install -m 644 "$dir/civoria-bot.service" /etc/systemd/system/civoria-bot.service
+sudo systemctl daemon-reload
+echo "Código: $(sudo -u civoria git -C "$dir" log --oneline -1) · Claude Code $(sudo -u civoria -H /opt/civoria/.local/bin/claude --version)"
+REMOTO
+
+if [ "${2:-}" = "--env" ]; then
+    # Se arma entero aquí antes de enviar: si falta algo, el .env del servidor no se toca.
+    env_txt=$(grep -E '^TELEGRAM_(BOT_TOKEN|CHAT_ID)=' .env && ./civ.py cookie)
+    [ "$(printf '%s\n' "$env_txt" | wc -l)" -eq 3 ] || { echo "Faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID en .env" >&2; exit 1; }
+    printf '%s\n' "$env_txt" | ssh "$host" 'sudo -u civoria -H sh -c "umask 077; cat > /opt/civoria/civoria-cli/.env"'
+    echo ".env del servidor actualizado (Telegram y sesión del juego)"
+fi
+
+ssh "$host" bash -s <<'REMOTO'
+set -euo pipefail
+sudo -u civoria -H sh -c 'cd /opt/civoria/civoria-cli && python3 civ.py estado' | head -1
+if sudo test -s /etc/default/civoria-bot.env; then
+    sudo systemctl enable -q civoria-bot
+    sudo systemctl restart civoria-bot
+    sleep 3
+    echo "Bot: $(systemctl is-active civoria-bot)"
+else
+    echo "Bot sin arrancar: falta /etc/default/civoria-bot.env con CLAUDE_CODE_OAUTH_TOKEN (ver README)"
+fi
+REMOTO
