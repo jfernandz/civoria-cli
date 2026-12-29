@@ -2,7 +2,7 @@
 
 Lista de las órdenes que `./civ.py cmd` puede enviar a `/api/game/command`, con los campos de cada una.
 
-Está **extraída del código de la web de Civoria**, no de documentación oficial: puede cambiar sin aviso y los valores válidos de cada campo no están comprobados. La única orden probada de verdad es `resolve-decision`. Una orden mal formada devuelve «Orden no válida» y no cambia nada; una bien formada **gasta agenda o dinero y casi nunca se puede deshacer**.
+Está **extraída del código de la web de Civoria**, no de documentación oficial: puede cambiar sin aviso y los valores válidos de cada campo no están comprobados. Las únicas órdenes probadas de verdad son `resolve-decision` y `set-tax` (`level` 0 es el IBI más bajo). Una orden mal formada devuelve «Orden no válida» y no cambia nada; una bien formada **gasta agenda o dinero y casi nunca se puede deshacer**.
 
 ```sh
 ./civ.py cmd '{"type":"resolve-decision","event":"graffiti@1130","option":0}'

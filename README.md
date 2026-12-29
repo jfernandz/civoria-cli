@@ -6,8 +6,13 @@ Civoria no tiene API pública documentada, pero el juego habla con su servidor e
 
 ## Requisitos
 
-- [`uv`](https://docs.astral.sh/uv/) (instala Playwright solo, la primera vez)
-- `chromium` en el `PATH`
+En tu equipo (Linux; en Windows y macOS debería funcionar, pero no está probado):
+
+- [`uv`](https://docs.astral.sh/uv/), que instala Playwright solo la primera vez.
+- Chromium, Chrome o Edge. Se busca en el `PATH` y en las rutas habituales; si está en otro sitio, indícalo con `CIVORIA_BROWSER=<ruta>` en el entorno o en `.env`.
+- En Windows las órdenes se escriben `uv run civ.py <orden>` en lugar de `./civ.py <orden>`.
+
+Para el bot de Telegram, además: un servidor Debian con `sudo` y Chromium, tu propio bot de Telegram y una suscripción de Claude. Ver [Bot de Telegram](#bot-de-telegram-civoria-y-cv).
 
 ## Uso
 
@@ -98,7 +103,16 @@ El agente compone las órdenes a partir de [COMANDOS.md](COMANDOS.md), que no es
 
 ### Despliegue
 
-`deploy.sh` lo monta en un servidor Debian al que llegues por SSH con `sudo`, y sirve igual para redesplegar tras un cambio:
+Desde cero, para otra persona:
+
+1. Haz un fork del repositorio (o clónalo y súbelo al tuyo): `deploy.sh` despliega lo que haya en el remoto `origin`, que tiene que ser público o legible desde el servidor.
+2. Crea tu bot de Telegram y tu `.env` como en [Telegram](#telegram).
+3. Abre el juego e inicia sesión: `./civ.py login`.
+4. Despliega: `./deploy.sh servidor --env`.
+5. Dale a Claude Code su credencial en el servidor (más abajo) y vuelve a ejecutar `./deploy.sh servidor`.
+6. Escribe `/cv` a tu bot.
+
+`deploy.sh` es un script de Bash que usa `ssh`: en Windows ejecútalo desde WSL o Git Bash. El servidor tiene que ser Debian (o derivada) con `sudo`, `git`, `python3-venv` y `chromium`; se despliega igual la primera vez que tras un cambio:
 
 ```sh
 ./deploy.sh servidor --env   # primera vez, y cuando caduque la cookie (con la ventana del juego abierta)
@@ -138,21 +152,28 @@ No es una API oficial: puede cambiar sin aviso. Si `snap` falla con un HTTP 404,
 
 ## Cómo funciona
 
-- `login` y `open` lanzan Chromium como navegador normal, con perfil propio en `profile/` y el puerto de depuración 9222 abierto. El usuario, la contraseña y el captcha los tecleas tú en la ventana (`login` solo espera a que termines); la sesión queda guardada en ese perfil.
-- El resto de órdenes se conectan a esa ventana por CDP (Playwright `connect_over_cdp`) y hacen `fetch` desde dentro de la página, así que usan tus cookies sin que el script las vea ni las guarde.
+- `login` y `open` lanzan el navegador como navegador normal, con perfil propio en `profile/` y el puerto de depuración 9222 abierto. El usuario, la contraseña y el captcha los tecleas tú en la ventana (`login` solo espera a que termines); la sesión queda guardada en ese perfil.
+- El resto de órdenes se conectan a esa ventana por CDP (Playwright `connect_over_cdp`) y hacen `fetch` desde dentro de la página, así que usan tu sesión sin sacarla del navegador.
 - `click` lista los botones, exige que coincida exactamente uno y vuelve a comprobar su texto justo antes de pulsar. Si hay varios iguales no pulsa ninguno: enseña la fila de cada uno para que elijas con `--en`.
+- En un servidor no hay ventana: `cookie` exporta la sesión, y con ella `estado`, `get` y `snap` leen por HTTP sin navegador. El juego no acepta órdenes que no salgan de su web, así que `cmd` abre allí un Chromium sin ventana, carga una página ligera del sitio, envía la orden desde ella y lo cierra.
+- El bot separa leer de actuar: el agente solo tiene permiso para leer y, si hay que hacer algo, escribe la orden; es `bot.py` quien la envía, y solo después de tu `/cv si`.
 
 ## Privacidad
 
-- `profile/` contiene tu sesión iniciada, `snapshots/` los datos de tu cuenta y `yo.json` tu personaje. Los tres están en `.gitignore`: no los subas ni los compartas.
+- `profile/` contiene tu sesión iniciada, `snapshots/` los datos de tu cuenta y `yo.json` tu personaje. Están en `.gitignore`: no los subas ni los compartas.
+- `.env` lleva el token de tu bot de Telegram y, en el servidor, también `CIVORIA_SESSION`, que es tu sesión completa del juego: quien la tenga puede actuar como tú. `deploy.sh` lo deja legible solo por el usuario `civoria`.
 - `sniff` no guarda lo que se envía a rutas `/auth/` (ahí va la contraseña).
 - Mientras la ventana está abierta, cualquier programa de tu equipo puede manejarla por el puerto 9222. Ciérrala cuando no la uses.
+- Con el bot, tus preguntas y los datos de tu partida pasan por Telegram y por Claude.
 
 ## Límites
 
 - **Mapa 3D:** es un `canvas`; colocar edificios pinchando en el terreno no está soportado.
 - **Puerto fijo:** 9222. Si ya tienes otro Chromium en depuración, cambia `PUERTO` en `civ.py`.
 - **Sin refresco automático:** cada consulta con datos nuevos pide un `snap` nuevo.
+- **Windows y macOS:** sin probar. El servidor del bot solo está pensado para Debian con systemd.
+- **Órdenes sin verificar:** de [COMANDOS.md](COMANDOS.md) solo se han probado `resolve-decision` y `set-tax`.
+- **La sesión caduca** a los 30 días: hay que volver a entrar y repetir `./deploy.sh servidor --env`.
 
 ## Uso responsable
 

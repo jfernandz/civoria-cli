@@ -6,7 +6,8 @@
 set -euo pipefail
 host=${1:?Uso: ./deploy.sh HOST [--env]}
 cd "$(dirname "$0")"
-REPO=https://github.com/jfernandz/civoria-cli.git  # se despliega lo que hay subido, no tu copia local
+# Se despliega lo que hay subido en tu remoto (por HTTPS: el servidor no tiene tu clave), no tu copia local.
+REPO=$(git remote get-url origin | sed -E 's#^git@([^:]+):#https://\1/#')
 
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse '@{u}' 2>/dev/null)" ] || [ -n "$(git status --porcelain)" ]; then
     echo "Aviso: tienes cambios sin subir; el servidor recibirá lo que hay en GitHub." >&2

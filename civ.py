@@ -49,6 +49,18 @@ FETCH = """async ([p, d]) => { const r = await fetch(p, d ? {method: 'POST', hea
   body: JSON.stringify(d), credentials: 'same-origin'} : {credentials: 'same-origin'}); return [r.status, await r.text()] }"""
 
 
+def navegador():
+    """Ruta de un navegador Chromium (Chromium, Chrome o Edge); CIVORIA_BROWSER manda si está definido."""
+    nombres = ["chromium", "chromium-browser", "google-chrome-stable", "google-chrome", "chrome", "msedge"]
+    fijas = [Path(os.environ.get(v, "")) / r for v in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
+             for r in (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe")]
+    fijas.append(Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))
+    for c in [config().get("CIVORIA_BROWSER")] + [shutil.which(n) for n in nombres] + [str(f) for f in fijas if f.is_file()]:
+        if c:
+            return c
+    sys.exit("No encuentro Chromium, Chrome ni Edge: indica su ruta en CIVORIA_BROWSER (entorno o .env)")
+
+
 def conecta(p, lanzar):
     url = f"http://127.0.0.1:{PUERTO}"
     try:
@@ -57,7 +69,7 @@ def conecta(p, lanzar):
         if not lanzar:
             sys.exit("No hay ventana abierta: ejecuta ./civ.py login")
     # Navegador normal, no "automatizado": el login y el captcha los pasas tú.
-    subprocess.Popen(["chromium", f"--remote-debugging-port={PUERTO}", f"--user-data-dir={AQUI / 'profile'}",
+    subprocess.Popen([navegador(), f"--remote-debugging-port={PUERTO}", f"--user-data-dir={AQUI / 'profile'}",
                       "--no-first-run", "about:blank"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(40):
@@ -330,7 +342,7 @@ def main():
         if a.cmd == "cmd" and (sesion := config().get("CIVORIA_SESSION")):
             # Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta
             # órdenes enviadas desde su web, así que se abre una página ligera suya (sin el mapa 3D).
-            browser = p.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("chromium-browser"))
+            browser = p.chromium.launch(executable_path=navegador())
             try:
                 ctx = browser.new_context()
                 ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",

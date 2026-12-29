@@ -84,6 +84,11 @@ def main():
     # Al arrancar se salta lo pendiente: no se contesta a preguntas viejas ni se repite una que hizo caer el bot.
     viejo = telegram(token, "getUpdates", offset=-1)
     offset = viejo[-1]["update_id"] + 1 if viejo else 0
+    # Que /cv y /civoria salgan al teclear «/», sin borrar los comandos de otros usos del mismo bot.
+    menu = [c for c in telegram(token, "getMyCommands") if c["command"] not in ("cv", "civoria")]
+    menu += [{"command": "cv", "description": "Civoria: pregunta por tu partida o pide una acción"},
+             {"command": "civoria", "description": "Civoria: lo mismo que /cv"}]
+    telegram(token, "setMyCommands", commands=json.dumps(menu))
     pendiente = None
     while True:
         for u in telegram(token, "getUpdates", offset=offset, timeout=50):
