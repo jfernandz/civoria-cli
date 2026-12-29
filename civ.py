@@ -29,6 +29,10 @@ Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegado
 pulsa usan la ventana del juego si está abierta; si no, un Chromium sin ventana mientras dura la orden.
 """
 import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
 from pathlib import Path
 from urllib.parse import urlparse
 try:
@@ -221,7 +225,9 @@ def cmd_cmd(ctx, a):
 
 def cmd_text(ctx, a):
     texto = pagina(ctx).evaluate("() => document.body.innerText")
-    print("\n".join(l for l in texto.splitlines() if l.strip()))
+    texto = "\n".join(l for l in texto.splitlines() if l.strip())
+    print(texto)
+    return texto
 
 
 def cmd_ui(ctx, a):
@@ -275,16 +281,56 @@ def ir(page, ruta):
         page.wait_for_timeout(800)
 
 
-def cmd_panel(ctx, a):
+def rutas_de(a):
     # Varios paneles de una vez (separados por /): abrir el juego es lo caro, cambiar de panel no.
     rutas = [r.split() for r in " ".join(a.ruta).split("/") if r.strip()]
     if not rutas or any(len(r) > 2 for r in rutas):
         sys.exit("Pestaña y, como mucho, subpestaña; varios paneles separados por /: ./civ.py panel Hoy / Política Pleno")
-    for r in rutas:
+    return rutas
+
+
+def cmd_panel(ctx, a):
+    leidos = {}
+    for r in rutas_de(a):
         ir(pagina(ctx), r)
-        if len(rutas) > 1:
-            print(f"\n=== {' '.join(r)} ===")
-        cmd_text(ctx, a)
+        print(f"\n=== {' '.join(r)} ===")
+        leidos[" ".join(r).lower()] = cmd_text(ctx, a)
+    return leidos
+
+
+CACHE = AQUI / ".paneles.json"  # texto de los paneles leídos sin ventana, mientras la partida no cambie
+FRESCO = 600  # segundos: las esperas («en 4 h 12 min») envejecen aunque no pase nada
+
+
+def huella():
+    """Lo que cambia cuando en la partida pasa algo: si sigue igual, un panel ya leído sigue valiendo."""
+    g = api(None, "/api/game")
+    s, c = g["state"], g["council"]
+    return json.dumps([s["seq"], s["budget"], g["world"]["agenda"]["points"], s["decision"], len(s["queue"]), s["taxLevel"],
+                       s["policies"], len(s["projects"]), [d.get("answer") for d in c["docket"]]], sort_keys=True, default=str)
+
+
+def de_cache(a, h, ahora):
+    """Imprime los paneles pedidos si todos están leídos con esta misma partida; si falta alguno, no imprime nada."""
+    try:
+        cache = json.loads(CACHE.read_text())
+    except (OSError, ValueError):
+        return False
+    claves = [" ".join(r).lower() for r in rutas_de(a)]
+    if not all(k in cache and cache[k]["huella"] == h and ahora - cache[k]["t"] < FRESCO for k in claves):
+        return False
+    for k in claves:
+        print(f"\n=== {k} (leído hace {int(ahora - cache[k]['t'])} s; la partida no ha cambiado) ===\n{cache[k]['texto']}")
+    return True
+
+
+def a_cache(leidos, h, ahora):
+    try:
+        cache = json.loads(CACHE.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    cache = {k: v for k, v in cache.items() if v["huella"] == h} | {k: {"huella": h, "t": ahora, "texto": t} for k, t in leidos.items()}
+    CACHE.write_text(json.dumps(cache, ensure_ascii=False))
 
 
 def cmd_decision(ctx, a):
@@ -532,6 +578,7 @@ def caliente(p, sesion, a):
     sin ventana se deja abierto y se reutiliza mientras se siga usando; PORTERO lo cierra a los TIBIO segundos.
     Entre lecturas queda congelado (SIGSTOP): el mapa 3D por software ocupa todos los núcleos aunque nadie lo mire."""
     url = f"http://127.0.0.1:{PUERTO + 1}"
+    h = huella() if a.cmd == "panel" else None
     senal(signal.SIGCONT)
     try:
         browser = p.chromium.connect_over_cdp(url)
@@ -565,10 +612,12 @@ def caliente(p, sesion, a):
         page.locator("button.lobby-enter").evaluate("e => e.click()")
         page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
     try:
-        globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
+        r = globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
     except BaseException:
         enfria()  # si algo falla, que la siguiente empiece limpia
         raise
+    if h:
+        a_cache(r, h, time.time())
     if a.cmd == "pulsa":
         enfria()
     else:
@@ -620,7 +669,14 @@ def main():
         sesion = config().get("CIVORIA_SESSION")
         if not sesion or a.cmd not in ("cmd", "panel", "pulsa", "decision"):
             sys.exit("No hay ventana abierta: ejecuta ./civ.py login")
-        (sin_ventana if a.cmd == "cmd" else caliente)(p, sesion, a)
+        if a.cmd == "cmd":
+            return sin_ventana(p, sesion, a)
+        # shortcut: fcntl no existe en Windows; si algún día el modo sin ventana corre allí, cambia el cerrojo
+        with open(AQUI / ".caliente.lock", "w") as cerrojo:
+            fcntl.flock(cerrojo, fcntl.LOCK_EX)  # el navegador en caliente es uno: las lecturas, de una en una
+            if a.cmd == "panel" and de_cache(a, huella(), time.time()):
+                return
+            caliente(p, sesion, a)
 
 
 if __name__ == "__main__":

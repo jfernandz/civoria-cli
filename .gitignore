@@ -10,3 +10,5 @@ vigila.json
 alertas.jsonl
 .caliente
 fotos/
+.paneles.json
+.caliente.lock

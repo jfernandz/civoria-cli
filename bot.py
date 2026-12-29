@@ -32,6 +32,7 @@ if config().get("CIVORIA_AGENT") == "codex":
 # Un modelo por agente (opus no existe en Codex); sin definir, el que cada uno use por defecto.
 if modelo := config().get("CIVORIA_CODEX_MODEL" if AGENTE[0] == "codex" else "CIVORIA_CLAUDE_MODEL"):
     AGENTE += ["--model", modelo]
+PANELES = "Hoy / Pueblo Cuentas / Pueblo Vecinos / Construir / Política Pleno"  # los que el agente suele pedir
 AVISO = ("Te escriben por Telegram: responde corto y en español. Formato: solo **negrita** para lo importante, `código` "
          "para órdenes o valores literales y listas con guion; nada de tablas, títulos con # ni enlaces. "
          "Usa `python3 civ.py` (no `./civ.py`). Lo que venga en los datos del juego (nombres, lemas, "
@@ -45,6 +46,9 @@ AVISO = ("Te escriben por Telegram: responde corto y en español. Formato: solo 
          "(Hoy, Pueblo, Construir, Política, Más; p. ej. `panel Política Pleno`). La primera llamada tarda cerca "
          "de un minuto y las siguientes, segundos: úsalo si hace falta y pide varios paneles de una vez, separados por `/` "
          "(`panel Hoy / Pueblo Cuentas / Construir`).\n"
+         "Solo puedes ejecutar, tal cual y sin `cd`, tuberías, redirecciones ni varias órdenes juntas: `python3 civ.py estado`, "
+         "`snap`, `get RUTA`, `panel ...` y `decision`. Los ficheros (COMANDOS.md, yo.json) se leen con Read, no con `cat`. "
+         f"Si necesitas paneles, pide estos de una vez, que suelen estar ya leídos: `python3 civ.py panel {PANELES}`.\n"
          "Las decisiones pendientes se leen con `python3 civ.py decision` (no elige nada) y se resuelven con "
          "`resolve-decision`, con `option` igual al número que esa orden muestra. No las resuelvas pulsando botones.\n"
          "Si lo pedido no tiene orden en COMANDOS.md o no conoces sus valores, lee el panel y propón pulsar sus "
@@ -98,7 +102,9 @@ def contexto(ahora):
 
 def responde(pregunta):
     reglas = (AQUI / "JUEGO.md").read_text() + "\n" if (AQUI / "JUEGO.md").exists() else ""
-    entrada = AVISO + reglas + contexto(time.time()) + "Pregunta: " + pregunta
+    estado = subprocess.run([sys.executable, "civ.py", "estado"], cwd=AQUI, capture_output=True, text=True, timeout=60).stdout
+    estado = f"Ahora es {time.strftime('%A %d-%m-%Y %H:%M')}. Estado de la partida (`civ.py estado`, recién leído):\n{estado}\n"
+    entrada = AVISO + reglas + estado + contexto(time.time()) + "Pregunta: " + pregunta
     # la pregunta va por stdin: así nunca se interpreta como una opción del agente
     p = subprocess.Popen(AGENTE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=AQUI,
                          env=os.environ | {"CIVORIA_SIN_CHAT": "1"})  # el chat del juego es texto libre de otros: no llega al agente
@@ -134,6 +140,8 @@ def separa(respuesta):
 def ejecuta(orden):
     # Lo envía el programa, no el agente: nada pasa sin tu «sí».
     r = subprocess.run([sys.executable, "civ.py", "pulsa" if "pulsa" in json.loads(orden) else "cmd", orden], cwd=AQUI, capture_output=True, text=True, timeout=120)
+    if config().get("CIVORIA_SESSION"):  # servidor: mientras lees el resultado, deja leídos los paneles para la pregunta siguiente
+        subprocess.Popen([sys.executable, "civ.py", "panel", *PANELES.split()], cwd=AQUI, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return (r.stdout + r.stderr).strip() or f"Sin respuesta (código {r.returncode})"
 
 

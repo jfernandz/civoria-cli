@@ -1,3 +1,4 @@
+import contextlib, io
 import json
 """Comprobaciones de bot.py y civ.py que no necesitan red: python3 test.py"""
 import bot
@@ -118,6 +119,16 @@ os.environ["CIVORIA_SIN_CHAT"] = "1"
 assert "omitido" in civ.api(None, "/api/chat?unread=1")
 del os.environ["CIVORIA_SIN_CHAT"]
 
+# Caché de paneles: vale mientras la partida no cambie y no pasen 10 minutos; si falta un panel, no vale.
+import argparse
+civ.CACHE = pathlib.Path(tempfile.mkdtemp()) / "p.json"
+civ.a_cache({"hoy": "texto de hoy"}, "h1", 1000)
+pide = lambda *r: argparse.Namespace(ruta=list(r))
+with contextlib.redirect_stdout(io.StringIO()) as salida:
+    assert civ.de_cache(pide("Hoy"), "h1", 1100) and "texto de hoy" in salida.getvalue()
+    assert not civ.de_cache(pide("Hoy"), "h2", 1100) and not civ.de_cache(pide("Hoy"), "h1", 1000 + civ.FRESCO + 1)
+    assert not civ.de_cache(pide("Hoy", "/", "Construir"), "h1", 1100)
+
 # Vigilancia: la primera pasada no avisa; después, solo lo nuevo y según el nivel.
 import civ
 ev = lambda n, kind, m: {"id": f"e{n}", "kind": kind, "message": m}
@@ -146,7 +157,6 @@ bot.foto = lambda token, m: "fotos/u.jpg" if m.get("photo") else None  # sin red
 bot.telegram = lambda *a, **k: (_ for _ in ()).throw(SystemExit("400"))  # Telegram rechaza el formato: sale en plano
 bot.tg, bot.atiende = tg_falso, lambda p, pend, ahora: (f"eco {p}", None)
 bot.config = lambda: {"CIVORIA_BOT_TOKEN": "JUEGO", "TELEGRAM_BOT_TOKEN": "AVISOS", "TELEGRAM_CHAT_ID": "5"}
-import contextlib, io
 with contextlib.redirect_stdout(io.StringIO()):
     try:
         bot.main()
