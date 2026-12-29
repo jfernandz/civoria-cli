@@ -11,23 +11,14 @@ Hecho: `civ.py vigila` cada 30 min por el bot de avisos, y el bot de juego ve lo
 
 ## Bot más ágil al explorar
 
-**Problema.** Cada lectura de panel abre el juego entero en el servidor (casi un minuto), así que explorar posibilidades tarda minutos y el bot va de una orden en una.
+**Problema.** La primera lectura de panel abre el juego entero en el servidor (casi un minuto; las siguientes, segundos mientras el navegador siga abierto) y el bot va de una orden en una.
 
 Ideas, de más a menos efecto:
 
-- **Navegador en caliente.** Tras la primera lectura, dejar el Chromium sin ventana abierto unos minutos (p. ej. 5 sin uso) en vez de cerrarlo: las lecturas siguientes pasarían de ~45 s a 1-2 s. Coste: memoria y calor en la Pi mientras dura; choca con «usar el navegador lo mínimo», por eso el tiempo límite.
 - **Foto de todos los paneles.** Una orden que vuelque Hoy, Cuentas, Vecinos, Construir, Pleno, Pactos y Elecciones de una vez a un fichero, que el agente consulta sin volver a abrir nada mientras no cambie la partida.
 - **Varias órdenes por propuesta.** Que el agente pueda proponer una lista («licencia + agua + recibir a mayores») y se confirme una vez; se envían en orden y se para en la primera que falle.
 - **Botones para elegir.** Las opciones de una decisión como botones bajo el mensaje (confirmar ya va con botones).
 - **Respuesta por partes.** Mandar primero lo que ya sabe por la API y completar después con lo que lea en los paneles.
-
-## Imágenes (capturas de pantalla)
-
-Que se pueda mandar una captura al bot de juego y preguntar por ella.
-
-- `bot.py` descarga la foto de Telegram (`getFile`) a una carpeta privada del proyecto y le da la ruta al agente, que ya sabe leer imágenes; el texto de la foto es la pregunta.
-- Se borran al contestar o al cabo de un tiempo. Solo del chat autorizado.
-- Con Codex habría que pasarla con su opción de imagen.
 
 ## Seguridad
 

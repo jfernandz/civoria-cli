@@ -28,7 +28,7 @@
 Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
 pulsa usan la ventana del juego si está abierta; si no, un Chromium sin ventana mientras dura la orden.
 """
-import argparse, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 try:
@@ -494,22 +494,90 @@ def cmd_tg(a):
     print("Enviado a Telegram")
 
 
+CALIENTE = AQUI / ".caliente"  # pid del Chromium sin ventana que se deja abierto entre lecturas
+TIBIO = 300  # segundos sin uso tras los que se cierra
+# Proceso suelto que lo cierra cuando lleva TIBIO segundos sin uso (cada lectura toca el fichero).
+PORTERO = """import os, shutil, signal, sys, time
+m, pid, d, tibio = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+mio = lambda: os.path.exists(m) and open(m).read() == pid
+while mio() and time.time() - os.path.getmtime(m) < tibio:
+    time.sleep(5)
+try:
+    os.kill(int(pid), signal.SIGTERM)
+except OSError:
+    pass
+time.sleep(3)  # que termine de cerrarse antes de borrar su perfil
+shutil.rmtree(d, ignore_errors=True)
+mio() and os.remove(m)
+"""
+
+
+def enfria():
+    """Cierra el navegador en caliente: tras una orden, lo que tiene en pantalla ya no vale."""
+    if CALIENTE.exists():
+        try:
+            os.kill(int(CALIENTE.read_text()), signal.SIGTERM)
+        except (OSError, ValueError):
+            pass
+        CALIENTE.unlink(missing_ok=True)
+
+
+def caliente(p, sesion, a):
+    """Servidor, para leer paneles: el juego entero tarda cerca de un minuto en abrirse, así que el Chromium
+    sin ventana se deja abierto y se reutiliza mientras se siga usando; PORTERO lo cierra a los TIBIO segundos."""
+    url = f"http://127.0.0.1:{PUERTO + 1}"
+    try:
+        browser = p.chromium.connect_over_cdp(url)
+        os.utime(CALIENTE)
+    except (Error, OSError):
+        enfria()
+        perfil = tempfile.mkdtemp(prefix="civoria-")
+        proc = subprocess.Popen([navegador(), "--headless=new", f"--remote-debugging-port={PUERTO + 1}", f"--user-data-dir={perfil}",
+                                 "--no-first-run",
+                                 "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "about:blank"],  # 3D por software: sin él no carga
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        CALIENTE.write_text(str(proc.pid))
+        subprocess.Popen([sys.executable, "-c", PORTERO, str(CALIENTE), str(proc.pid), perfil, str(TIBIO)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(80):
+            try:
+                browser = p.chromium.connect_over_cdp(url)
+                break
+            except Error:
+                time.sleep(0.25)
+        else:
+            sys.exit("No pude arrancar Chromium sin ventana")
+        ctx = browser.contexts[0]
+        ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
+                          "secure": True, "httpOnly": True, "sameSite": "Lax"}])
+        ctx.add_init_script(FRENO_3D)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_viewport_size({"width": 390, "height": 700})  # pequeño: menos mapa que pintar
+        page.goto(JUGAR)
+        page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
+        page.locator("button.lobby-enter").evaluate("e => e.click()")
+        page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
+    try:
+        globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
+    except BaseException:
+        enfria()  # si algo falla, que la siguiente empiece limpia
+        raise
+    if a.cmd == "pulsa":
+        enfria()
+    else:
+        os.utime(CALIENTE)
+
+
 def sin_ventana(p, sesion, a):
-    """Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta órdenes enviadas
-    desde su web: para cmd basta una página ligera suya; los paneles necesitan el juego entero."""
+    """Servidor, para cmd: el juego solo acepta órdenes enviadas desde su web, y basta una página ligera suya
+    en un Chromium sin ventana que dura lo que la orden."""
+    enfria()
     browser = p.chromium.launch(executable_path=navegador())
     try:
         ctx = browser.new_context(viewport={"width": 390, "height": 700})
         ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
                           "secure": True, "httpOnly": True, "sameSite": "Lax"}])
-        if a.cmd != "cmd":
-            ctx.add_init_script(FRENO_3D)
-        page = ctx.new_page()
-        page.goto("https://civoria.es/normas" if a.cmd == "cmd" else JUGAR)
-        if a.cmd != "cmd":  # pantalla de bienvenida: el botón dice «Levantando el pueblo…» hasta que se puede entrar
-            page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
-            page.locator("button.lobby-enter").evaluate("e => e.click()")
-            page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
+        ctx.new_page().goto("https://civoria.es/normas")
         globals()[f"cmd_{a.cmd}"](ctx, a)
     finally:
         browser.close()
@@ -543,7 +611,7 @@ def main():
         sesion = config().get("CIVORIA_SESSION")
         if not sesion or a.cmd not in ("cmd", "panel", "pulsa", "decision"):
             sys.exit("No hay ventana abierta: ejecuta ./civ.py login")
-        sin_ventana(p, sesion, a)
+        (sin_ventana if a.cmd == "cmd" else caliente)(p, sesion, a)
 
 
 if __name__ == "__main__":

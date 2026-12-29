@@ -82,6 +82,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 - **Dos bots, si quieres.** Con `CIVORIA_BOT_TOKEN` (un segundo bot de @BotFather; ábrelo y pulsa Iniciar) el juego va por ese y `TELEGRAM_BOT_TOKEN` queda solo para avisos (`tg`). En el chat del bot de juego no hace falta escribir `/cv` delante. Sin esa variable, todo va por el mismo bot.
 - Solo atiende al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Al arrancar descarta los mensajes pendientes.
+- Puedes mandarle una captura de pantalla, con o sin texto: el agente la mira y se borra al contestar.
 - Los mensajes llevan un formato mínimo (negrita, código y la propuesta en bloque copiable); si Telegram lo rechaza, salen en texto plano.
 - El chat del juego (texto libre de otros jugadores) no se le pasa al agente.
 - El agente solo puede leer: `estado`, `snap`, `get`, `panel` y `decision`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
@@ -168,7 +169,7 @@ No es una API oficial: puede cambiar sin aviso.
 ## Cómo funciona
 
 - **Con ventana:** `login` y `open` lanzan el navegador como navegador normal, con perfil propio en `profile/` y el puerto de depuración 9222 abierto; el usuario, la contraseña y el captcha los tecleas tú. El resto de órdenes se conectan a esa ventana (Playwright `connect_over_cdp`) y piden los datos desde dentro de la página, sin sacar tu sesión del navegador.
-- **Sin ventana:** con `CIVORIA_SESSION` en el entorno o en `.env`, `estado`, `get` y `snap` leen por HTTP solo con la biblioteca estándar de Python. El juego no acepta órdenes que no salgan de su web, así que `cmd`, `panel` y `pulsa` abren un Chromium sin ventana mientras duran: unos segundos para `cmd` (una página ligera) y cerca de un minuto para `panel` y `pulsa` (el juego entero).
+- **Sin ventana:** con `CIVORIA_SESSION` en el entorno o en `.env`, `estado`, `get` y `snap` leen por HTTP solo con la biblioteca estándar de Python. El juego no acepta órdenes que no salgan de su web, así que `cmd`, `panel`, `decision` y `pulsa` abren un Chromium sin ventana: unos segundos para `cmd` (una página ligera) y cerca de un minuto para los demás (el juego entero). Para no repetir esa espera, tras `panel` o `decision` se queda abierto y se reutiliza hasta pasar 5 minutos sin uso; una orden (`cmd`, `pulsa`) lo cierra, porque lo que tenía en pantalla deja de valer.
 - **Pulsar:** tiene que coincidir exactamente un botón, y se vuelve a comprobar su texto justo antes de pulsar. Si hay varios iguales no se pulsa ninguno: hay que elegir por su fila.
 
 ## Privacidad
@@ -191,7 +192,7 @@ No es una API oficial: puede cambiar sin aviso.
 - **«No hay ventana abierta»:** `./civ.py login`.
 - **«La sesión guardada ha caducado»** (cada 30 días): inicia sesión con `./civ.py login` y repite `./deploy.sh servidor --env`.
 - **El bot no contesta:** `ssh servidor journalctl -u civoria-bot -n 30`. Si acabas de redesplegar, repite el mensaje: al reiniciarse descarta lo pendiente, también una propuesta sin confirmar.
-- **El bot tarda un minuto o más:** ha tenido que leer un panel, y eso abre el juego entero en el servidor. Si lo que buscaba es una regla del juego, anótala en `JUEGO.md` y no volverá a buscarla.
+- **El bot tarda un minuto o más:** ha tenido que leer un panel, y la primera lectura abre el juego entero en el servidor. El navegador se queda abierto 5 minutos sin uso, así que las siguientes tardan segundos. Si lo que buscaba es una regla del juego, anótala en `JUEGO.md` y no volverá a buscarla.
 - **«Orden no válida»:** el juego no ha cambiado nada; la orden o sus valores no son los de [COMANDOS.md](COMANDOS.md). Pídele que lo haga pulsando el botón.
 - **Codex no arranca:** comprueba que `CIVORIA_CODEX_MODEL` sea un modelo suyo y que el usuario `civoria` tenga sesión iniciada.
 - **`snap` da un 404:** el juego ha cambiado una ruta; mira cuál usa ahora con `sniff`.
