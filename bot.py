@@ -110,6 +110,7 @@ def main():
                 continue  # ni otros chats ni otros comandos
             tg(token, "sendChatAction", chat_id=chat, action="typing")
             r, pendiente = atiende(pregunta, pendiente, time.time())
+            print(f"> {pregunta}\n{r}\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
             for i in range(0, len(r), 4096):  # límite de Telegram por mensaje
                 tg(token, "sendMessage", chat_id=chat, text=r[i:i + 4096])
 

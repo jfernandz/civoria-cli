@@ -142,7 +142,7 @@ ssh -t servidor 'read -rsp "Token: " T && echo && echo "CLAUDE_CODE_OAUTH_TOKEN=
 ./deploy.sh servidor
 ```
 
-Para ver qué hace: `ssh servidor journalctl -u civoria-bot -n 30`.
+Para ver qué hace: `ssh servidor journalctl -u civoria-bot -n 30`. El registro guarda cada pregunta y cada respuesta.
 
 ## Rutas conocidas de la API
 

@@ -2,7 +2,11 @@
 
 Lista de las órdenes que `./civ.py cmd` puede enviar a `/api/game/command`, con los campos de cada una.
 
-Está **extraída del código de la web de Civoria**, no de documentación oficial: puede cambiar sin aviso y los valores válidos de cada campo no están comprobados. Las únicas órdenes probadas de verdad son `resolve-decision`, `set-tax` (`level` 0 es el IBI más bajo) y `answer-initiative` (`id` como en `council.docket`; `answer` vale `answer` para contestar una pregunta y `reject` para rechazar una moción). Una orden mal formada devuelve «Orden no válida» y no cambia nada; una bien formada **gasta agenda o dinero y casi nunca se puede deshacer**.
+Está **extraída del código de la web de Civoria**, no de documentación oficial: puede cambiar sin aviso y los valores válidos de cada campo no están comprobados. Las únicas órdenes probadas de verdad son `resolve-decision`, `set-tax` (`level` 0 es el IBI más bajo) `answer-initiative` (`id` como en `council.docket`; `answer` vale `answer` para contestar una pregunta y `reject` para rechazar una moción) y `mayor-audience` (`group`: `young`, `families`, `seniors` o `business`; 1 punto de agenda).
+
+Valores sacados del código y aún sin probar:
+
+- `private-answer` (licencias y concesiones de `state.privateSector.offers`): `id` es el de la oferta y `answer` vale `yes` (dar la licencia o aceptar el canon), `terms` (con condiciones: medidas ambientales, pisos asequibles o precios limitados) o `no`. En una oferta de tipo `company`, `amount` son los puestos de trabajo; `yes` resta 1 de medio ambiente durante un tiempo. Una orden mal formada devuelve «Orden no válida» y no cambia nada; una bien formada **gasta agenda o dinero y casi nunca se puede deshacer**.
 
 ```sh
 ./civ.py cmd '{"type":"resolve-decision","event":"graffiti@1130","option":0}'
