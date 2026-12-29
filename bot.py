@@ -55,6 +55,7 @@ HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios; se pi
 CADUCA = 1800  # segundos que una propuesta espera el «sí»
 SIES = ("si", "sí", "vale", "ok", "adelante", "hazlo", "dale", "confirmo", "venga", "pulsa", "envíala", "enviala")
 LIMITE = 900  # segundos que se le dan al agente; leer varios paneles en el servidor lleva minutos
+PASO = 4  # segundos entre latidos
 LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo» mientras el agente trabaja
 
 
@@ -95,9 +96,10 @@ def responde(pregunta):
     fin = time.time() + LIMITE
     while True:
         try:
-            salida, error = p.communicate(entrada, timeout=4)
+            salida, error = p.communicate(entrada, timeout=PASO)
             break
         except subprocess.TimeoutExpired:
+            entrada = None  # ya está enviada: reintentar con ella es un error
             if time.time() > fin:
                 p.kill()
                 p.communicate()

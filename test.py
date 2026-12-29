@@ -21,6 +21,15 @@ assert separa("x\nORDEN: no es json")[1] is None
 assert separa("x\nORDEN: [1, 2]")[1] is None
 assert separa("ORDEN: {\"type\": \"a\"}\ny luego más texto")[1] is None   # solo vale al final
 
+# El agente puede tardar más que un latido: la respuesta llega entera y se avisa mientras tanto.
+import sys
+latidos = []
+bot.AGENTE, bot.PASO, bot.LATIDO = [sys.executable, "-c", "import sys, time; time.sleep(0.7); print(sys.stdin.read()[-5:])"], 0.2, lambda: latidos.append(1)
+assert bot.responde("¿hola?") == "hola?" and len(latidos) >= 2
+bot.LIMITE = 0.3
+assert bot.responde("x").startswith("El agente ha tardado más de")
+bot.LIMITE, bot.LATIDO = 900, None
+
 # Confirmación: nada se envía sin un «sí» posterior a la propuesta y antes de que caduque.
 enviadas = []
 ejecuta_real = bot.ejecuta
