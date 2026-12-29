@@ -1,0 +1,11 @@
+[Unit]
+Description=civoria-cli: una lectura de la partida y aviso de lo nuevo por Telegram
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=civoria
+Group=civoria
+WorkingDirectory=/opt/civoria/civoria-cli
+ExecStart=/usr/bin/python3 civ.py vigila
+NoNewPrivileges=true

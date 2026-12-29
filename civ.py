@@ -22,6 +22,7 @@
   ./civ.py sniff           graba lo que el juego recibe mientras juegas (Ctrl-C para parar)
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
   ./civ.py probadas        marca en COMANDOS.md las órdenes de verificadas.jsonl (y de stdin) como probadas
+  ./civ.py vigila          lee la partida una vez y avisa por Telegram de lo nuevo (para un temporizador)
   ./civ.py cookie          imprime CIVORIA_SESSION=... para usar estado/get/snap sin navegador
 
 Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
@@ -397,6 +398,43 @@ def telegram(token, metodo, **params):
         sys.exit(f"No pude hablar con Telegram: {e.reason}")
 
 
+URGE = ("decision-opened", "work-aid", "higher-law")  # eventos que piden actuar o van contra ti
+
+
+def novedades(g, visto, nivel):
+    """Lo nuevo de la partida desde la pasada anterior (`visto`). Devuelve (avisos, lo visto ahora)."""
+    s, c = g["state"], g["council"]
+    num = lambda e: int(e["id"][1:])
+    ahora = {"evento": max(map(num, s["events"]), default=0), "pleno": [d["id"] for d in c["docket"]],
+             "censura": len(c["censure"]), "voto": round(100 * c["poll"].get(c["me"], 0))}
+    if not visto or nivel < 1:  # la primera pasada solo toma nota
+        return [], ahora
+    avisos = [e["message"] for e in s["events"] if num(e) > visto["evento"]
+              and (nivel > 1 or e["kind"] in URGE or "espera tu respuesta" in e["message"])]
+    avisos += [f"Pleno: nueva iniciativa «{d['title']}»" for d in c["docket"] if d["id"] not in visto["pleno"] and d["by"] != c["me"]]
+    if ahora["censura"] > visto["censura"]:
+        avisos.append("Hay una moción de censura registrada.")
+    if nivel > 1 and ahora["voto"] != visto["voto"]:
+        avisos.append(f"Encuesta: tu intención de voto pasa de {visto['voto']} % a {ahora['voto']} %")
+    return avisos, ahora
+
+
+def cmd_vigila(ctx, a):
+    """Una sola lectura de la partida; avisa por Telegram de lo nuevo. La lanza un temporizador, no un bucle."""
+    conf, fichero = config(), AQUI / "vigila.json"
+    g = api(pagina(ctx), "/api/game")
+    avisos, visto = novedades(g, json.loads(fichero.read_text()) if fichero.exists() else None, int(conf.get("CIVORIA_AVISOS", 1)))
+    if avisos:
+        texto = f"Civoria · día {g['state']['day']}\n" + "\n".join(f"- {l}" for l in avisos)
+        print(texto)
+        if conf.get("TELEGRAM_BOT_TOKEN") and conf.get("TELEGRAM_CHAT_ID"):
+            telegram(conf["TELEGRAM_BOT_TOKEN"], "sendMessage", chat_id=conf["TELEGRAM_CHAT_ID"], text=texto[:4096])
+        # shortcut: alertas.jsonl crece sin límite (unas líneas al día); recortarlo si llega a molestar
+        with open(AQUI / "alertas.jsonl", "a") as f:  # el bot de juego se las pasa al agente
+            f.write(json.dumps({"t": time.time(), "texto": texto}, ensure_ascii=False) + "\n")
+    fichero.write_text(json.dumps(visto))  # al final: si Telegram falla, se reintenta en la pasada siguiente
+
+
 def cmd_cookie(ctx, a):
     valor = [c["value"] for c in ctx.cookies("https://civoria.es") if c["name"] == "civoria_session"]
     if not valor:
@@ -448,7 +486,7 @@ def sin_ventana(p, sesion, a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie", "probadas", "decision"):
+    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie", "probadas", "decision", "vigila"):
         sub.add_parser(nombre)
     sub.add_parser("get").add_argument("rutas", nargs="+")
     pc = sub.add_parser("click")
@@ -462,7 +500,7 @@ def main():
     a = ap.parse_args()
     if a.cmd in ("tg", "probadas"):  # no necesitan la ventana del juego
         return globals()[f"cmd_{a.cmd}"](a)
-    if a.cmd in ("estado", "get", "snap") and config().get("CIVORIA_SESSION"):
+    if a.cmd in ("estado", "get", "snap", "vigila") and config().get("CIVORIA_SESSION"):
         return globals()[f"cmd_{a.cmd}"](None, a)
     if sync_playwright is None:
         sys.exit("Esta orden necesita el navegador (Playwright). Sin él solo funcionan estado, get y snap con CIVORIA_SESSION, y tg.")

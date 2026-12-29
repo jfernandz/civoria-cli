@@ -1,0 +1,9 @@
+[Unit]
+Description=civoria-cli: vigilar la partida cada 30 minutos
+
+[Timer]
+OnCalendar=*:07/30
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

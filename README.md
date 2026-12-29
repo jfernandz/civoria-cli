@@ -43,6 +43,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `open` | Abre la ventana en `/jugar`, o reutiliza la que haya, sin esperar |
 | `cookie` | Imprime `CIVORIA_SESSION=...`, tu sesión, para usarla en otra máquina |
 | **Leer** | |
+| `vigila` | Lee la partida una vez y avisa por Telegram (bot de avisos) de lo nuevo: decisiones, iniciativas del pleno, respuestas pendientes. En el servidor la lanza un temporizador cada 30 min; `CIVORIA_AVISOS` (0, 1 o 2) regula el detalle |
 | `estado` | Resumen de una pantalla: popularidad, agenda, intención de voto, previsión de investidura y últimos eventos |
 | `snap` | Guarda las rutas principales de la API en `snapshots/<fecha>.json`; refresca `yo.json` |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
@@ -194,7 +195,7 @@ No es una API oficial: puede cambiar sin aviso.
 
 ## Uso responsable
 
-Las normas de Civoria no mencionan la automatización, pero su `robots.txt` excluye `/jugar` para rastreadores y es un juego contra otras personas. Esto está pensado para consultar tu propia cuenta de forma puntual y para acciones sueltas que tú decides, no para un bot que juegue solo ni para sondear el servidor en bucle. La cuenta que se arriesga es la tuya.
+Las normas de Civoria no mencionan la automatización, pero su `robots.txt` excluye `/jugar` para rastreadores y es un juego contra otras personas. Esto está pensado para consultar tu propia cuenta de forma puntual y para acciones sueltas que tú decides, no para un bot que juegue solo ni para sondear el servidor en bucle. La única lectura periódica es `vigila`: una petición cada 30 minutos. La cuenta que se arriesga es la tuya.
 
 ## Licencia
 

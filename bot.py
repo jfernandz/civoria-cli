@@ -82,6 +82,11 @@ def contexto(ahora):
     """Lo que el agente no recordaría: las notas guardadas y los intercambios de la última hora."""
     c = "".join(f"- {n}\n" for n in notas())
     c = c and "Notas guardadas sobre el usuario y sus planes (tenlas en cuenta):\n" + c + "\n"
+    alertas = AQUI / "alertas.jsonl"  # lo que `civ.py vigila` ha avisado por el otro bot
+    if alertas.exists():
+        ultimas = [a["texto"] for a in map(json.loads, alertas.read_text().splitlines()[-10:]) if ahora - a["t"] < 86400]
+        if ultimas:
+            c += "Avisos enviados al usuario en las últimas 24 h:\n" + "\n".join(ultimas) + "\n\n"
     recientes = [h for h in HISTORIA if ahora - h[0] < 3600]
     if recientes:
         c += "Conversación reciente:\n" + "".join(f"Usuario: {p}\nTú: {r}\n" for _, p, r in recientes) + "\n"

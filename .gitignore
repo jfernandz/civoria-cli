@@ -6,3 +6,5 @@ yo.json
 __pycache__/
 verificadas.jsonl
 notas.md
+vigila.json
+alertas.jsonl

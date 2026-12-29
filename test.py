@@ -106,6 +106,20 @@ def tg_falso(token, metodo, **p):
             raise KeyboardInterrupt
         return cola.pop()
     return [{"command": "cv"}, {"command": "temp"}] if metodo == "getMyCommands" else []
+# Vigilancia: la primera pasada no avisa; después, solo lo nuevo y según el nivel.
+import civ
+ev = lambda n, kind, m: {"id": f"e{n}", "kind": kind, "message": m}
+g = {"state": {"events": [ev(1, "month-closed", "Cierre")]},
+     "council": {"me": "yo", "docket": [{"id": "a", "by": "uv", "title": "Parque"}], "censure": [], "poll": {"yo": 0.5}}}
+avisos, visto = civ.novedades(g, None, 2)
+assert avisos == [] and visto == {"evento": 1, "pleno": ["a"], "censura": 0, "voto": 50}
+g["state"]["events"] += [ev(2, "month-closed", "Otro cierre"), ev(3, "decision-opened", "Avería")]
+g["council"]["docket"] += [{"id": "b", "by": "uv", "title": "Bus"}, {"id": "c", "by": "yo", "title": "Mía"}]
+g["council"]["poll"]["yo"] = 0.47
+assert civ.novedades(g, visto, 1)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»"]
+assert civ.novedades(g, visto, 2)[0] == ["Otro cierre", "Avería", "Pleno: nueva iniciativa «Bus»", "Encuesta: tu intención de voto pasa de 50 % a 47 %"]
+assert civ.novedades(g, visto, 0)[0] == [] and civ.novedades(g, civ.novedades(g, visto, 1)[1], 2)[0] == []
+
 bot.tg, bot.atiende = tg_falso, lambda p, pend, ahora: (f"eco {p}", None)
 bot.config = lambda: {"CIVORIA_BOT_TOKEN": "JUEGO", "TELEGRAM_BOT_TOKEN": "AVISOS", "TELEGRAM_CHAT_ID": "5"}
 import contextlib, io
