@@ -46,7 +46,8 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `estado` | Resumen de una pantalla: popularidad, agenda, intención de voto, previsión de investidura y últimos eventos |
 | `snap` | Guarda las rutas principales de la API en `snapshots/<fecha>.json`; refresca `yo.json` |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
-| `panel PESTAÑA [SUBPESTAÑA]` | Abre un panel (`panel Política Pleno`) y saca su texto: opciones, costes y esperas que no vienen en la API. Solo pulsa pestañas, así que no puede gastar nada |
+| `panel PESTAÑA [SUBPESTAÑA]` | Abre un panel (`panel Política Pleno`) y saca su texto: opciones, costes y esperas que no vienen en la API. Solo pulsa pestañas, así que no puede gastar nada. Varios de una vez: `panel Hoy / Pueblo Cuentas` |
+| `decision` | Enseña las decisiones pendientes con sus opciones numeradas, sin elegir ninguna |
 | **Actuar** (gasta de verdad y casi nunca se puede deshacer) | |
 | `cmd JSON` | Envía una orden al juego: decidir, cambiar el IBI, empezar una obra… Lista en [COMANDOS.md](COMANDOS.md). Dice qué ha cambiado |
 | `pulsa JSON` | Para lo que no tiene orden conocida: abre un panel y pulsa botones. `{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}`; `en` elige entre botones repetidos por un texto de su fila |
@@ -80,13 +81,15 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 - **Dos bots, si quieres.** Con `CIVORIA_BOT_TOKEN` (un segundo bot de @BotFather; ábrelo y pulsa Iniciar) el juego va por ese y `TELEGRAM_BOT_TOKEN` queda solo para avisos (`tg`). En el chat del bot de juego no hace falta escribir `/cv` delante. Sin esa variable, todo va por el mismo bot.
 - Solo atiende al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Al arrancar descarta los mensajes pendientes.
-- El agente solo puede leer: `estado`, `snap`, `get` y `panel`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
+- El agente solo puede leer: `estado`, `snap`, `get`, `panel` y `decision`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
+**Lo que sabe del juego.** El bot le da al agente en cada pregunta [JUEGO.md](JUEGO.md), las reglas ya averiguadas, para que no tenga que abrir el juego a buscarlas. Una respuesta que necesite leer paneles puede tardar varios minutos (el límite son 15); mientras, verás «escribiendo…».
+
 **Memoria.** El agente arranca de cero en cada pregunta, así que el bot le da dos cosas: los intercambios de la última hora (hasta cinco) y las notas de `notas.md`, que no caducan. Las notas se añaden con `/cv recuerda <texto>` o las propone el propio agente cuando le cuentas algo duradero (tu orientación, tus planes); en ambos casos las escribe el programa y te lo dice. `/cv notas` las lista y `/cv olvida N` borra una. `notas.md` es privado (no va a git) y `deploy.sh` trae al equipo la copia del servidor, para que un agente local trabaje con lo mismo.
 
-Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` en los 10 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
+Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` (o «vale», «adelante», «hazlo»…) en los 30 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
 
 ```
 tú:   /cv baja el IBI un nivel
@@ -184,7 +187,7 @@ No es una API oficial: puede cambiar sin aviso.
 - **«No hay ventana abierta»:** `./civ.py login`.
 - **«La sesión guardada ha caducado»** (cada 30 días): inicia sesión con `./civ.py login` y repite `./deploy.sh servidor --env`.
 - **El bot no contesta:** `ssh servidor journalctl -u civoria-bot -n 30`. Si acabas de redesplegar, repite el mensaje: al reiniciarse descarta lo pendiente, también una propuesta sin confirmar.
-- **El bot tarda un minuto o más:** ha tenido que leer un panel, y eso abre el juego entero en el servidor.
+- **El bot tarda un minuto o más:** ha tenido que leer un panel, y eso abre el juego entero en el servidor. Si lo que buscaba es una regla del juego, anótala en `JUEGO.md` y no volverá a buscarla.
 - **«Orden no válida»:** el juego no ha cambiado nada; la orden o sus valores no son los de [COMANDOS.md](COMANDOS.md). Pídele que lo haga pulsando el botón.
 - **Codex no arranca:** comprueba que `CIVORIA_CODEX_MODEL` sea un modelo suyo y que el usuario `civoria` tenga sesión iniciada.
 - **`snap` da un 404:** el juego ha cambiado una ruta; mira cuál usa ahora con `sniff`.

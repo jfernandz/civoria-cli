@@ -28,11 +28,14 @@ bot.ejecuta = lambda orden: enviadas.append(orden) or "Hecho."
 bot.responde = lambda p: 'Propongo bajarlo.\nORDEN: {"type": "set-tax", "level": 0}' if "baja" in p else "Tienes 8 puntos."
 r, pend = atiende("baja el IBI", None, 1000)
 assert "Propuesta:" in r and pend and not enviadas
-assert atiende("sí", pend, 1000 + bot.CADUCA + 1) == ("No hay ninguna propuesta pendiente (caducan a los 10 minutos).", None) and not enviadas
+assert atiende("sí", pend, 1000 + bot.CADUCA + 1) == ("No hay ninguna propuesta pendiente (caducan a los 30 minutos).", None) and not enviadas
 assert atiende("si", None, 1000)[1] is None and not enviadas          # «sí» sin propuesta
 r, pend2 = atiende("¿cuánta agenda tengo?", pend, 1001)                 # otra pregunta la descarta
 assert pend2 is None and not enviadas
 assert atiende("Sí.", pend, 1005) == ("Hecho.", None) and enviadas == ['{"type": "set-tax", "level": 0}']
+# Otras formas de decir que sí valen solo si hay propuesta; sin ella son una pregunta normal.
+assert atiende("vale", pend, 1006)[0] == "Hecho." and len(enviadas) == 2
+assert atiende("vale", None, 1006)[0] == "Tienes 8 puntos." and len(enviadas) == 2
 
 # Consecuencias de una orden: solo lo que cambia, con su diferencia.
 def partida(agenda, caja, pop, tax):

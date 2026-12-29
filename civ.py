@@ -10,7 +10,8 @@
   ./civ.py snap            guarda el estado completo de la partida en snapshots/
   ./civ.py estado          resumen corto: popularidad, agenda, encuesta, investidura, últimos eventos
   ./civ.py get RUTA...     pide rutas de la API con tu sesión, p. ej. /api/game
-  ./civ.py panel PESTAÑA [SUBPESTAÑA]  abre un panel (solo pulsa pestañas) y saca su texto
+  ./civ.py panel PESTAÑA [SUBPESTAÑA] [/ OTRA ...]  abre paneles (solo pulsa pestañas) y saca su texto
+  ./civ.py decision        lee las decisiones pendientes y sus opciones, sin elegir
   ./civ.py pulsa JSON      abre un panel y pulsa botones (gasta de verdad): ver README
   ./civ.py ui              lista los botones visibles
   ./civ.py text            todo el texto de la pantalla (esperas, avisos, explicaciones)
@@ -26,7 +27,7 @@
 Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
 pulsa usan la ventana del juego si está abierta; si no, un Chromium sin ventana mientras dura la orden.
 """
-import argparse, json, os, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 try:
@@ -270,10 +271,42 @@ def ir(page, ruta):
 
 
 def cmd_panel(ctx, a):
-    if len(a.ruta) > 2:
-        sys.exit("Como mucho, pestaña y subpestaña: ./civ.py panel Política Pleno")
-    ir(pagina(ctx), a.ruta)
-    cmd_text(ctx, a)
+    # Varios paneles de una vez (separados por /): abrir el juego es lo caro, cambiar de panel no.
+    rutas = [r.split() for r in " ".join(a.ruta).split("/") if r.strip()]
+    if not rutas or any(len(r) > 2 for r in rutas):
+        sys.exit("Pestaña y, como mucho, subpestaña; varios paneles separados por /: ./civ.py panel Hoy / Política Pleno")
+    for r in rutas:
+        ir(pagina(ctx), r)
+        if len(rutas) > 1:
+            print(f"\n=== {' '.join(r)} ===")
+        cmd_text(ctx, a)
+
+
+def cmd_decision(ctx, a):
+    """Lee las decisiones pendientes sin elegir nada: abre el diálogo, lo copia y lo cierra con «Decidir más tarde»."""
+    page = pagina(ctx)
+    s = api(page, "/api/game")["state"]
+    pendientes = [d for d in [s.get("decision")] + (s.get("queue") or []) if d]
+    if not pendientes:
+        return print("No hay ninguna decisión pendiente.")
+    print("Pendientes (para resolve-decision, `event`): " + ", ".join(f"{d['eventId']}@{d['day']}" for d in pendientes))
+    ir(page, ["Hoy"])
+    abrir = page.locator("button", has_text=re.compile(r"^\s*Decidir\s*$"))
+    if not abrir.count():
+        sys.exit("No encuentro el botón «Decidir» en Hoy.")
+    pulsa(abrir.first)
+    for _ in pendientes:
+        page.wait_for_selector("section.decision", state="attached", timeout=10000)
+        d = page.locator("section.decision")
+        print(f"\n{d.locator('.decision__title').inner_text()}\n{d.locator('.decision__body').inner_text()}")
+        for i, t in enumerate(d.locator("button.choice").all_inner_texts()):
+            print(f"  option {i}: {' '.join(t.split())}")
+        otra = d.locator("button.decision__queue")
+        if not otra.count():
+            break
+        pulsa(otra.first)
+        page.wait_for_timeout(800)
+    pulsa(page.locator("button.decision__later").first)
 
 
 def cmd_pulsa(ctx, a):
@@ -415,7 +448,7 @@ def sin_ventana(p, sesion, a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie", "probadas"):
+    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie", "probadas", "decision"):
         sub.add_parser(nombre)
     sub.add_parser("get").add_argument("rutas", nargs="+")
     pc = sub.add_parser("click")
@@ -438,7 +471,7 @@ def main():
         if browser:  # si ya tienes el juego abierto, se usa esa ventana
             return globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
         sesion = config().get("CIVORIA_SESSION")
-        if not sesion or a.cmd not in ("cmd", "panel", "pulsa"):
+        if not sesion or a.cmd not in ("cmd", "panel", "pulsa", "decision"):
             sys.exit("No hay ventana abierta: ejecuta ./civ.py login")
         sin_ventana(p, sesion, a)
 

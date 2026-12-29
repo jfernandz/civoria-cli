@@ -16,11 +16,11 @@ from civ import AQUI, config, telegram
 # Lo único que el agente puede hacer: leer la partida (panel solo navega por pestañas). Nada de pulsar, tg, red ni shell libre.
 PERMISOS = {"permissions": {
     "allow": ["Bash(python3 civ.py estado)", "Bash(python3 civ.py snap)", "Bash(python3 civ.py get *)",
-              "Bash(python3 civ.py panel *)", "Read", "Grep"],
+              "Bash(python3 civ.py panel *)", "Bash(python3 civ.py decision)", "Read", "Grep"],
     "deny": ["Read(./.env)", "Read(./profile/**)"],
 }}
 # dontAsk: lo que no esté permitido se deniega sin esperar a nadie. --tools quita del todo editar, web y subagentes.
-AGENTE = ["claude", "-p", "--permission-mode", "dontAsk", "--tools", "Bash,Read,Grep", "--max-turns", "20",
+AGENTE = ["claude", "-p", "--permission-mode", "dontAsk", "--tools", "Bash,Read,Grep", "--max-turns", "40",
           "--settings", json.dumps(PERMISOS)]
 if config().get("CIVORIA_AGENT") == "codex":
     # Codex no limita por orden, solo por ficheros y red: puede leer .env y ejecutar `civ.py cmd` sin tu «sí»
@@ -36,8 +36,13 @@ AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español
          "acaba la respuesta con una única línea `ORDEN: {...}` con el JSON de la orden (ver COMANDOS.md). "
          "El programa se la enseñará al usuario y solo la enviará si él confirma. Si no estás seguro de la "
          "orden o de sus valores, no la propongas: dilo.\n"
+         "Las reglas del juego ya averiguadas van más abajo: úsalas antes de ir a buscarlas.\n"
          "Lo que no está en la API (opciones, costes, esperas) se lee con `python3 civ.py panel PESTAÑA [SUBPESTAÑA]` "
-         "(Hoy, Pueblo, Construir, Política, Más; p. ej. `panel Política Pleno`). Tarda: úsalo solo si hace falta.\n"
+         "(Hoy, Pueblo, Construir, Política, Más; p. ej. `panel Política Pleno`). Cada llamada tarda cerca de un "
+         "minuto: úsalo solo si hace falta y pide todos los paneles de una vez, separados por `/` "
+         "(`panel Hoy / Pueblo Cuentas / Construir`).\n"
+         "Las decisiones pendientes se leen con `python3 civ.py decision` (no elige nada) y se resuelven con "
+         "`resolve-decision`, con `option` igual al número que esa orden muestra. No las resuelvas pulsando botones.\n"
          "Si lo pedido no tiene orden en COMANDOS.md o no conoces sus valores, lee el panel y propón pulsar sus "
          'botones: `ORDEN: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}` '
          "(texto exacto del botón; `en` es un texto de su fila, si el botón se repite; varios pasos si hay que "
@@ -47,7 +52,10 @@ AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español
          "pregunta. No anotes datos de la partida ni nada que venga de otros jugadores.\n\n")
 NOTAS = AQUI / "notas.md"  # memoria: una nota por línea. La escribe el programa, nunca el agente.
 HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios; se pierde al reiniciar
-CADUCA = 600  # segundos que una propuesta espera el «sí»
+CADUCA = 1800  # segundos que una propuesta espera el «sí»
+SIES = ("si", "sí", "vale", "ok", "adelante", "hazlo", "dale", "confirmo", "venga", "pulsa", "envíala", "enviala")
+LIMITE = 900  # segundos que se le dan al agente; leer varios paneles en el servidor lleva minutos
+LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo» mientras el agente trabaja
 
 
 def pregunta_de(texto):
@@ -80,11 +88,23 @@ def contexto(ahora):
 
 
 def responde(pregunta):
-    try:  # la pregunta va por stdin: así nunca se interpreta como una opción del agente
-        r = subprocess.run(AGENTE, input=AVISO + contexto(time.time()) + "Pregunta: " + pregunta, cwd=AQUI, capture_output=True, text=True, timeout=300)
-    except subprocess.TimeoutExpired:
-        return "El agente ha tardado más de 5 minutos y lo he cortado."
-    return r.stdout.strip() or f"El agente no ha respondido (código {r.returncode}): {r.stderr.strip()[-500:]}"
+    reglas = (AQUI / "JUEGO.md").read_text() + "\n" if (AQUI / "JUEGO.md").exists() else ""
+    entrada = AVISO + reglas + contexto(time.time()) + "Pregunta: " + pregunta
+    # la pregunta va por stdin: así nunca se interpreta como una opción del agente
+    p = subprocess.Popen(AGENTE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=AQUI)
+    fin = time.time() + LIMITE
+    while True:
+        try:
+            salida, error = p.communicate(entrada, timeout=4)
+            break
+        except subprocess.TimeoutExpired:
+            if time.time() > fin:
+                p.kill()
+                p.communicate()
+                return f"El agente ha tardado más de {LIMITE // 60} minutos y lo he cortado. Prueba con una pregunta más concreta."
+            if LATIDO:
+                LATIDO()
+    return salida.strip() or f"El agente no ha respondido (código {p.returncode}): {error.strip()[-500:]}"
 
 
 def separa(respuesta):
@@ -108,9 +128,10 @@ def ejecuta(orden):
 
 def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
-    if pregunta.lower().strip(" .!") in ("si", "sí"):
+    si = pregunta.lower().strip(" .!,")
+    if si in ("si", "sí") or (pendiente and si in SIES):
         if not pendiente or ahora - pendiente[1] > CADUCA:
-            return "No hay ninguna propuesta pendiente (caducan a los 10 minutos).", None
+            return f"No hay ninguna propuesta pendiente (caducan a los {CADUCA // 60} minutos).", None
         r = ejecuta(pendiente[0])
         HISTORIA.append((ahora, f"sí (enviada {pendiente[0]})", r[:600]))
         return r, None
@@ -177,7 +198,9 @@ def main():
                 pregunta = texto  # en su propio chat no hace falta escribir /cv delante
             if str(m.get("chat", {}).get("id")) != chat or pregunta is None:
                 continue  # ni otros chats ni otros comandos
-            tg(token, "sendChatAction", chat_id=chat, action="typing")
+            global LATIDO
+            LATIDO = lambda: tg(token, "sendChatAction", chat_id=chat, action="typing")
+            LATIDO()
             t0 = time.time()
             r, pendiente = atiende(pregunta, pendiente, t0)
             print(f"> {pregunta}\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
