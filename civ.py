@@ -503,7 +503,7 @@ mio = lambda: os.path.exists(m) and open(m).read() == pid
 while mio() and time.time() - os.path.getmtime(m) < tibio:
     time.sleep(5)
 try:
-    os.kill(int(pid), signal.SIGTERM)
+    os.killpg(int(pid), signal.SIGKILL)
 except OSError:
     pass
 time.sleep(3)  # que termine de cerrarse antes de borrar su perfil
@@ -512,20 +512,27 @@ mio() and os.remove(m)
 """
 
 
+def senal(s):
+    """Manda una señal a todos los procesos del navegador en caliente (lanzado en su propio grupo)."""
+    try:
+        os.killpg(int(CALIENTE.read_text()), s)
+    except (OSError, ValueError):
+        pass
+
+
 def enfria():
     """Cierra el navegador en caliente: tras una orden, lo que tiene en pantalla ya no vale."""
     if CALIENTE.exists():
-        try:
-            os.kill(int(CALIENTE.read_text()), signal.SIGTERM)
-        except (OSError, ValueError):
-            pass
+        senal(signal.SIGKILL)  # SIGTERM no llega a un proceso congelado; el perfil es temporal
         CALIENTE.unlink(missing_ok=True)
 
 
 def caliente(p, sesion, a):
     """Servidor, para leer paneles: el juego entero tarda cerca de un minuto en abrirse, así que el Chromium
-    sin ventana se deja abierto y se reutiliza mientras se siga usando; PORTERO lo cierra a los TIBIO segundos."""
+    sin ventana se deja abierto y se reutiliza mientras se siga usando; PORTERO lo cierra a los TIBIO segundos.
+    Entre lecturas queda congelado (SIGSTOP): el mapa 3D por software ocupa todos los núcleos aunque nadie lo mire."""
     url = f"http://127.0.0.1:{PUERTO + 1}"
+    senal(signal.SIGCONT)
     try:
         browser = p.chromium.connect_over_cdp(url)
         os.utime(CALIENTE)
@@ -566,6 +573,8 @@ def caliente(p, sesion, a):
         enfria()
     else:
         os.utime(CALIENTE)
+        browser.close()  # solo desconecta
+        senal(signal.SIGSTOP)
 
 
 def sin_ventana(p, sesion, a):
