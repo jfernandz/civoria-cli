@@ -108,6 +108,8 @@ def pagina(ctx):
 def api(page, ruta, datos=None):
     if not ruta.startswith("/") or ruta.startswith("//"):
         sys.exit(f"Ruta no válida (debe ser /api/...): {ruta}")
+    if os.environ.get("CIVORIA_SIN_CHAT") and ruta.startswith("/api/chat"):
+        return {"omitido": "el agente del bot no lee el chat de otros jugadores"}
     if page is None:
         req = urllib.request.Request("https://civoria.es" + ruta, headers={"Cookie": "civoria_session=" + config()["CIVORIA_SESSION"]})
         try:

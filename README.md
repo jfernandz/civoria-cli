@@ -82,6 +82,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 - **Dos bots, si quieres.** Con `CIVORIA_BOT_TOKEN` (un segundo bot de @BotFather; ábrelo y pulsa Iniciar) el juego va por ese y `TELEGRAM_BOT_TOKEN` queda solo para avisos (`tg`). En el chat del bot de juego no hace falta escribir `/cv` delante. Sin esa variable, todo va por el mismo bot.
 - Solo atiende al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Al arrancar descarta los mensajes pendientes.
+- El chat del juego (texto libre de otros jugadores) no se le pasa al agente.
 - El agente solo puede leer: `estado`, `snap`, `get`, `panel` y `decision`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.

@@ -106,6 +106,12 @@ def tg_falso(token, metodo, **p):
             raise KeyboardInterrupt
         return cola.pop()
     return [{"command": "cv"}, {"command": "temp"}] if metodo == "getMyCommands" else []
+# El agente del bot no recibe el chat del juego (texto libre de otros jugadores).
+import os, civ
+os.environ["CIVORIA_SIN_CHAT"] = "1"
+assert "omitido" in civ.api(None, "/api/chat?unread=1")
+del os.environ["CIVORIA_SIN_CHAT"]
+
 # Vigilancia: la primera pasada no avisa; después, solo lo nuevo y según el nivel.
 import civ
 ev = lambda n, kind, m: {"id": f"e{n}", "kind": kind, "message": m}

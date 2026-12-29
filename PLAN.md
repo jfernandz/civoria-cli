@@ -35,7 +35,7 @@ Que se pueda mandar una captura al bot de juego y preguntar por ella.
 
 - **Quién puede hablarle.** Cualquiera puede encontrar el bot en Telegram y escribirle, pero `bot.py` solo atiende los mensajes cuyo chat es `TELEGRAM_CHAT_ID` y descarta el resto sin responder. Ese identificador lo pone Telegram, no el remitente: no se puede falsear escribiendo al bot.
 - **Qué puede hacer el agente.** Con Claude, solo leer (`estado`, `snap`, `get`, `panel`, `decision` y ficheros que no sean `.env` ni `profile/`). Actuar lo hace el programa y solo tras confirmación. Con Codex esa garantía no existe (ver README).
-- **Texto de otros jugadores.** Nombres, lemas y mensajes del juego llegan al agente. Podrían intentar manipular sus consejos o colar una nota; no pueden hacer que se envíe una orden, y toda nota se te enseña al guardarla.
+- **Texto de otros jugadores.** El chat del juego no llega al agente del bot (se omite). Nombres, partidos y lemas sí llegan: hacen falta para saber quién es quién. Podrían intentar manipular sus consejos o colar una nota; no pueden hacer que se envíe una orden, y toda nota se te enseña al guardarla.
 - **Secretos.** En la Pi: la sesión del juego y los tokens de Telegram en `.env` (solo legible por el usuario `civoria`) y la credencial de Claude en `/etc/default/civoria-bot.env` (solo root). Nada de eso está ni ha estado en git.
 
 **Riesgos reales.**

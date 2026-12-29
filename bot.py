@@ -7,6 +7,7 @@ Si el agente propone una orden del juego, el bot te la enseña y la envía él m
 cuando contestas «/cv si». Ver README.
 """
 import json
+import os
 import subprocess
 import sys
 import time
@@ -97,7 +98,8 @@ def responde(pregunta):
     reglas = (AQUI / "JUEGO.md").read_text() + "\n" if (AQUI / "JUEGO.md").exists() else ""
     entrada = AVISO + reglas + contexto(time.time()) + "Pregunta: " + pregunta
     # la pregunta va por stdin: así nunca se interpreta como una opción del agente
-    p = subprocess.Popen(AGENTE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=AQUI)
+    p = subprocess.Popen(AGENTE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=AQUI,
+                         env=os.environ | {"CIVORIA_SIN_CHAT": "1"})  # el chat del juego es texto libre de otros: no llega al agente
     fin = time.time() + LIMITE
     while True:
         try:
