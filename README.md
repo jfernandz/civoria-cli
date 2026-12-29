@@ -65,7 +65,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 `tg` envía texto plano (máximo 4096 caracteres) a un chat tuyo a través de un bot propio. Configuración, una sola vez:
 
 1. En Telegram, habla con [@BotFather](https://t.me/BotFather), envía `/newbot` y copia el token que te da.
-2. Crea `.env` en esta carpeta con `TELEGRAM_BOT_TOKEN=<token>`.
+2. Crea `.env` en esta carpeta con `TELEGRAM_BOT_TOKEN=<token>`. [`.env.example`](.env.example) lista todas las variables que existen.
 3. Escribe cualquier cosa a tu bot y ejecuta `./civ.py tg hola`: te dirá el id de tu chat.
 4. Añade `TELEGRAM_CHAT_ID=<id>` al `.env`.
 
