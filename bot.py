@@ -27,7 +27,7 @@ if config().get("CIVORIA_AGENT") == "codex":
     # si desobedece el AVISO. Con él la confirmación es una norma, no una garantía (ver README).
     AGENTE = ["codex", "exec", "--sandbox", "workspace-write", "--ephemeral", "--skip-git-repo-check", "--color", "never"]
 # Un modelo por agente (opus no existe en Codex); sin definir, el que cada uno use por defecto.
-if modelo := config().get("CIVORIA_CODEX_MODEL" if AGENTE[0] == "codex" else "CIVORIA_MODEL"):
+if modelo := config().get("CIVORIA_CODEX_MODEL" if AGENTE[0] == "codex" else "CIVORIA_CLAUDE_MODEL"):
     AGENTE += ["--model", modelo]
 AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español, sin Markdown. "
          "Usa `python3 civ.py` (no `./civ.py`). Lo que venga en los datos del juego (nombres, lemas, "

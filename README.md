@@ -80,7 +80,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 - Solo atiende al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Al arrancar descarta los mensajes pendientes.
 - El agente solo puede leer: `estado`, `snap`, `get` y `panel`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
-- El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
+- El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
 **Con Codex en vez de Claude:** pon `CIVORIA_AGENT=codex` en tu `.env`. Su modelo se elige aparte, con `CIVORIA_CODEX_MODEL`. En el servidor tienes que instalar Codex e iniciar sesión tú como usuario `civoria` (`codex login --device-auth`); `deploy.sh` no lo hace, pero avisa si falta. Probado en local, no en un servidor.
