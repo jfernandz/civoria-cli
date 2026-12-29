@@ -70,9 +70,9 @@ python3 civ.py estado
 
 La cookie caduca a los 30 días de iniciar sesión; cuando `estado` diga que ha caducado, repite el paso. Es tu sesión completa: quien la tenga puede actuar como tú en el juego.
 
-## Bot de Telegram: `/civoria`
+## Bot de Telegram: `/civoria` y `/cv`
 
-`bot.py` escucha los mensajes de tu bot y, cuando escribes `/civoria <pregunta>`, se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta. Solo biblioteca estándar.
+`bot.py` escucha los mensajes de tu bot y, cuando escribes `/civoria <pregunta>` (o su alias corto, `/cv <pregunta>`), se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta. Solo biblioteca estándar.
 
 - Solo atiende al chat de `TELEGRAM_CHAT_ID`; cualquier otro se ignora.
 - El agente solo puede ejecutar `python3 civ.py estado`, `snap` y `get`, y leer ficheros del proyecto salvo `.env` y `profile/`. No puede pulsar nada en el juego, enviar a Telegram, editar ni usar la red.
