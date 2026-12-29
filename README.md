@@ -83,10 +83,6 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
-**Con Codex en vez de Claude:** pon `CIVORIA_AGENT=codex` en tu `.env`. Su modelo se elige aparte, con `CIVORIA_CODEX_MODEL`. En el servidor tienes que instalar Codex e iniciar sesión tú como usuario `civoria` (`codex login --device-auth`); `deploy.sh` no lo hace, pero avisa si falta. Probado en local, no en un servidor.
-
-Con Codex **el agente tiene más libertad**. Claude Code permite limitarlo a una lista de órdenes concretas de solo lectura, y eso es lo que impide que un texto malicioso de la partida le haga actuar sin tu «sí». Codex aísla por ficheros y red. Tiene reglas por orden (`.rules`), pero solo sirven para prohibir órdenes concretas, no para permitir únicamente una lista, así que basta llamar a `civ.py` de otra forma para esquivarlas; y en la prueba hecha (reglas de proyecto, proyecto de confianza, Codex 0.180) ni siquiera bloquearon la orden prohibida. Por eso: puede leer `.env` y, si puede ejecutar `civ.py` para leer, también puede ejecutar `civ.py cmd`, `pulsa` o `tg`. Se le dan las mismas instrucciones, pero la confirmación de `/cv si` pasa de ser una garantía a depender de que las obedezca.
-
 Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` en los 10 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
 
 ```
@@ -133,6 +129,12 @@ Después:
 
 `deploy.sh` crea el usuario `civoria` (sin `sudo`), clona el repositorio en `/opt/civoria/civoria-cli`, instala Claude Code y un entorno virtual con Playwright, y deja el servicio `civoria-bot` en marcha. Se puede ejecutar las veces que haga falta. El registro, con cada pregunta y respuesta: `ssh servidor journalctl -u civoria-bot -n 30`.
 
+### Con Codex en vez de Claude
+
+Pon `CIVORIA_AGENT=codex` en tu `.env` (y, si quieres, `CIVORIA_CODEX_MODEL`). En el servidor tienes que instalar Codex e iniciar sesión tú como usuario `civoria` (`codex login --device-auth`); `deploy.sh` solo avisa si falta. Probado en local, no en un servidor.
+
+Con Codex **el agente tiene más libertad**. A Claude Code se le puede limitar a una lista de órdenes de solo lectura; a Codex no: sus reglas (`.rules`) solo prohíben órdenes concretas, se esquivan llamando a `civ.py` de otra forma y, en la prueba hecha con Codex 0.180, ni siquiera bloquearon la orden prohibida. Puede leer `.env` y ejecutar `civ.py cmd`, `pulsa` o `tg` por su cuenta, así que el `/cv si` deja de ser una garantía y pasa a depender de que obedezca sus instrucciones.
+
 ## Rutas conocidas de la API
 
 Todas son `GET` y devuelven JSON. Las marcadas con ✓ entran en `snap`.
@@ -151,14 +153,13 @@ Todas son `GET` y devuelven JSON. Las marcadas con ✓ entran en `snap`.
 | `/api/loteria/mio` | Tu décimo del sorteo |
 | `/api/me`, `/api/version` | Sesión y versión del juego |
 
-No es una API oficial: puede cambiar sin aviso. Si `snap` falla con un HTTP 404, vuelve a mirar con `sniff`.
+No es una API oficial: puede cambiar sin aviso.
 
 ## Cómo funciona
 
-- **Ventana:** `login` y `open` lanzan el navegador como navegador normal, con perfil propio en `profile/` y el puerto de depuración 9222 abierto. El usuario, la contraseña y el captcha los tecleas tú. El resto de órdenes se conectan a esa ventana (Playwright `connect_over_cdp`) y piden los datos desde dentro de la página, sin sacar tu sesión del navegador.
-- **Sin ventana:** con `CIVORIA_SESSION` (la que imprime `cookie`) en el entorno o en `.env`, `estado`, `get` y `snap` leen por HTTP solo con la biblioteca estándar de Python. El juego no acepta órdenes que no salgan de su web, así que `cmd`, `panel` y `pulsa` usan la ventana si está abierta y, si no, abren un Chromium sin ventana mientras dura la orden: unos segundos para `cmd` (carga una página ligera), bastante más para `panel` y `pulsa` (cargan el juego entero).
-- **Pulsar:** se listan los botones, se exige que coincida exactamente uno y se vuelve a comprobar su texto justo antes de pulsar. Si hay varios iguales no se pulsa ninguno: hay que elegir por su fila.
-- **Bot:** separa leer de actuar. El agente solo tiene permiso para leer y, si hay que hacer algo, escribe la orden; es `bot.py` quien la envía, y solo después de tu `/cv si`.
+- **Con ventana:** `login` y `open` lanzan el navegador como navegador normal, con perfil propio en `profile/` y el puerto de depuración 9222 abierto; el usuario, la contraseña y el captcha los tecleas tú. El resto de órdenes se conectan a esa ventana (Playwright `connect_over_cdp`) y piden los datos desde dentro de la página, sin sacar tu sesión del navegador.
+- **Sin ventana:** con `CIVORIA_SESSION` en el entorno o en `.env`, `estado`, `get` y `snap` leen por HTTP solo con la biblioteca estándar de Python. El juego no acepta órdenes que no salgan de su web, así que `cmd`, `panel` y `pulsa` abren un Chromium sin ventana mientras duran: unos segundos para `cmd` (una página ligera) y cerca de un minuto para `panel` y `pulsa` (el juego entero).
+- **Pulsar:** tiene que coincidir exactamente un botón, y se vuelve a comprobar su texto justo antes de pulsar. Si hay varios iguales no se pulsa ninguno: hay que elegir por su fila.
 
 ## Privacidad
 
@@ -170,12 +171,20 @@ No es una API oficial: puede cambiar sin aviso. Si `snap` falla con un HTTP 404,
 
 ## Límites
 
-- **Órdenes sin verificar:** en [COMANDOS.md](COMANDOS.md) solo las marcadas con ✓ se han probado.
-- **Pestañas:** `panel` y `pulsa` localizan las pestañas por las clases `nav.cmdbar` y `.sheet__tabs` de la web; si el juego las cambia, hay que actualizarlas en `civ.py`.
+- **Pestañas:** `panel` y `pulsa` las localizan por las clases `nav.cmdbar` y `.sheet__tabs` de la web; si el juego las cambia, hay que actualizarlas en `civ.py`.
 - **Mapa 3D:** colocar edificios pinchando en el terreno no está soportado.
 - **Puerto fijo:** 9222. Si ya tienes otro Chromium en depuración, cambia `PUERTO` en `civ.py`.
-- **La sesión caduca** a los 30 días: hay que volver a entrar y repetir `./deploy.sh servidor --env`.
 - **Windows y macOS:** sin probar. El servidor del bot solo está pensado para Debian con systemd.
+
+## Si algo falla
+
+- **«No hay ventana abierta»:** `./civ.py login`.
+- **«La sesión guardada ha caducado»** (cada 30 días): inicia sesión con `./civ.py login` y repite `./deploy.sh servidor --env`.
+- **El bot no contesta:** `ssh servidor journalctl -u civoria-bot -n 30`. Si acabas de redesplegar, repite el mensaje: al reiniciarse descarta lo pendiente, también una propuesta sin confirmar.
+- **El bot tarda un minuto o más:** ha tenido que leer un panel, y eso abre el juego entero en el servidor.
+- **«Orden no válida»:** el juego no ha cambiado nada; la orden o sus valores no son los de [COMANDOS.md](COMANDOS.md). Pídele que lo haga pulsando el botón.
+- **Codex no arranca:** comprueba que `CIVORIA_CODEX_MODEL` sea un modelo suyo y que el usuario `civoria` tenga sesión iniciada.
+- **`snap` da un 404:** el juego ha cambiado una ruta; mira cuál usa ahora con `sniff`.
 
 ## Uso responsable
 
