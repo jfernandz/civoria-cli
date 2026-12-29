@@ -23,7 +23,7 @@ Sacados de los catálogos del código de la web. Salvo los de las órdenes proba
 | `policy` | `cleaning`, `police`, `shuttle`, `shop-aid`, `youth` |
 | `building` | `park`, `sports-centre`, `commercial-zone`, `housing`, `health-centre`, `industrial`, `solar`, `cherry-coop`, `cultural-centre`, `nursery`, `school`, `high-school`, `library`, `care-home`, `station`, `police-station`, `farm`, `open-court`, `swimming-pool`, `football-pitch`, `fire-station`, `cemetery`, `clinic` |
 | `size` (de `rezone-land`) | `small`, `medium`, `large` (en otro catálogo aparece `big`) |
-| `topic` | `accounts` (o `deficit`), `services`, `jobs`, `environment` |
+| `topic` | `deficit` (las cuentas; `accounts` no vale en `mayor-appearance`), `services`, `jobs`, `environment` |
 | `motion`, `condition` | `health`, `sport`, `park`, `housing`, `commerce`, `lower-tax` |
 | `promise`, `items` | `health`, `sport`, `housing`, `lower-tax`, `green`, `jobs`, `park`, `culture` |
 | `action` (de `campaign-action`) | `door-to-door`, `rally`, `social-media`, `mailing`, `sector-meeting`, `radio-debate`, `fundraiser` |
@@ -78,7 +78,7 @@ No se han encontrado los valores de `kind` (`street-works`), `approach`, `stance
 | Orden | Campos | Probada |
 |---|---|---|
 | `mayor-audience` | `group` | ✓ |
-| `mayor-appearance` | `topic` |  |
+| `mayor-appearance` | `topic` | ✓ |
 | `answer-initiative` | `answer`, `id` | ✓ |
 | `answer-accusation` | `id` |  |
 | `petition-answer` | `id`, `yes` |  |

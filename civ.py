@@ -256,6 +256,10 @@ def ir(page, ruta):
     """Abre un panel pulsando solo en la barra de pestañas y en las subpestañas: navegar no puede gastar nada."""
     # shortcut: depende de las clases nav.cmdbar y .sheet__tabs de la web; si cambian, actualízalas aquí.
     for nombre, sel in zip(ruta, ("nav.cmdbar", ".sheet__tabs")):
+        try:  # la subpestaña tarda un momento en aparecer tras cambiar de pestaña
+            page.wait_for_selector(sel, state="attached", timeout=10000)
+        except Error:
+            pass
         botones = page.locator(f"{sel} button, {sel} a")
         nombres = [" ".join(t.split()) for t in botones.all_inner_texts()]
         hits = [i for i, t in enumerate(nombres) if t.lower().startswith(nombre.lower())]
