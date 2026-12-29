@@ -4,6 +4,19 @@ Lee (y, si se lo pides, maneja) tu partida de [Civoria](https://civoria.es) desd
 
 Civoria no tiene API pública documentada, pero el juego habla con su servidor en JSON. `civ.py` se engancha a una ventana normal de Chromium en la que **tú** has iniciado sesión y usa esa sesión para leer esos datos.
 
+## Modos de uso
+
+Se puede usar de cuatro formas, de menos a más montaje; cada una añade algo a la anterior:
+
+| Modo | Qué tienes | Qué necesita |
+|---|---|---|
+| **Local** | Un agente en tu terminal que lee la partida y actúa en la ventana del juego | `uv` y un navegador |
+| **Local con avisos** | Lo anterior, y el agente te manda planes o resúmenes a Telegram con `tg` | Además, un bot de Telegram en `.env` |
+| **Servidor** | Preguntar y actuar desde Telegram con `/cv`, sin tu equipo encendido | Además, un servidor con `deploy.sh` y una suscripción de Claude |
+| **Mixto** | Local y servidor a la vez sobre la misma sesión | Lo de los dos |
+
+El servidor nunca es del todo independiente: iniciar sesión en el juego solo se puede hacer en el modo local, y hay que repetirlo cada 30 días para renovarle la sesión.
+
 ## Requisitos
 
 En tu equipo (Linux; en Windows y macOS debería funcionar, pero no está probado):
