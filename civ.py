@@ -169,17 +169,30 @@ def cmd_estado(ctx, a):
         print(f"  día {e['day']}: {e['message']}")
 
 
+def cambios(antes, despues):
+    """Líneas «indicador: antes → después (diferencia)» de lo que ha movido una orden, entre dos respuestas del juego."""
+    def cifras(g):
+        s = g["state"]
+        return {"Agenda": g["world"]["agenda"]["points"], "Caja (€)": s["budget"], "Popularidad": s["popularity"],
+                "Satisfacción": s["satisfaction"], "Economía": s["economy"], "Medio ambiente": s["environment"],
+                "Nivel de IBI": s["taxLevel"]}
+    a, d = cifras(antes), cifras(despues)
+    return [f"{k}: {a[k]:g} → {d[k]:g} ({d[k] - a[k]:+g})" for k in a if round(d[k] - a[k], 2)]
+
+
 def cmd_cmd(ctx, a):
     try:
         orden = json.loads(a.orden)
         assert isinstance(orden, dict) and isinstance(orden.get("type"), str)
     except (ValueError, AssertionError):
         sys.exit('La orden tiene que ser JSON con "type", p. ej. \'{"type":"set-tax","level":0}\' (ver COMANDOS.md)')
-    r = api(pagina(ctx), "/api/game/command", {"cmd": orden})
-    s = r["state"]
+    page = pagina(ctx)
+    antes = api(page, "/api/game")
+    r = api(page, "/api/game/command", {"cmd": orden})
+    print("Hecho.")
     for e in r.get("events", []):
         print(e.get("message", e))
-    print(f"Hecho. Día {s['day']} · popularidad {s['popularity']} · agenda {r['world']['agenda']['points']} · caja {s['budget']} €")
+    print("\n".join(cambios(antes, r)) or "No ha cambiado ningún indicador principal.")
 
 
 def cmd_text(ctx, a):

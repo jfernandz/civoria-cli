@@ -1,5 +1,6 @@
-"""Comprobaciones de bot.py que no necesitan red: python3 test_bot.py"""
+"""Comprobaciones de bot.py y civ.py que no necesitan red: python3 test.py"""
 import bot
+from civ import cambios
 from bot import atiende, pregunta_de, separa
 
 assert pregunta_de("/cv ¿cuánta agenda tengo?") == "¿cuánta agenda tengo?"
@@ -28,4 +29,13 @@ assert atiende("si", None, 1000)[1] is None and not enviadas          # «sí» 
 r, pend2 = atiende("¿cuánta agenda tengo?", pend, 1001)                 # otra pregunta la descarta
 assert pend2 is None and not enviadas
 assert atiende("Sí.", pend, 1005) == ("Hecho.", None) and enviadas == ['{"type": "set-tax", "level": 0}']
+
+# Consecuencias de una orden: solo lo que cambia, con su diferencia.
+def partida(agenda, caja, pop, tax):
+    return {"world": {"agenda": {"points": agenda}}, "state": {"budget": caja, "popularity": pop, "satisfaction": 70.4,
+            "economy": 87.9, "environment": 80.2, "taxLevel": tax}}
+assert cambios(partida(8, 173286, 53.4, 1), partida(7, 173286, 54.9, 0)) == [
+    "Agenda: 8 → 7 (-1)", "Popularidad: 53.4 → 54.9 (+1.5)", "Nivel de IBI: 1 → 0 (-1)"]
+assert cambios(partida(8, 187386, 43.1, 1), partida(8, 182686, 46.1, 1)) == ["Caja (€): 187386 → 182686 (-4700)", "Popularidad: 43.1 → 46.1 (+3)"]
+assert cambios(partida(8, 1, 50, 1), partida(8, 1, 50, 1)) == []
 print("ok")
