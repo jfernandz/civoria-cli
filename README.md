@@ -43,7 +43,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `open` | Abre la ventana en `/jugar`, o reutiliza la que haya, sin esperar |
 | `cookie` | Imprime `CIVORIA_SESSION=...`, tu sesión, para usarla en otra máquina |
 | **Leer** | |
-| `vigila` | Lee la partida una vez y avisa por Telegram (bot de avisos) de lo nuevo: decisiones, iniciativas del pleno, respuestas pendientes. En el servidor la lanza un temporizador cada 30 min; `CIVORIA_AVISOS` (0, 1 o 2) regula el detalle |
+| `vigila` | Lee la partida una vez y avisa por Telegram (bot de avisos) de lo nuevo: decisiones, iniciativas del pleno, respuestas pendientes y prensa del pueblo. En el servidor la lanza un temporizador cada 30 min; `CIVORIA_AVISOS` regula el detalle: 0 nada; 1 lo que pide actuar y la prensa de portada; 2 además prensa secundaria y encuesta; 3 todo |
 | `estado` | Resumen de una pantalla: popularidad, agenda, intención de voto, previsión de investidura y últimos eventos |
 | `snap` | Guarda las rutas principales de la API en `snapshots/<fecha>.json`; refresca `yo.json` |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
@@ -91,14 +91,15 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 **Memoria.** El agente arranca de cero en cada pregunta, así que el bot le da dos cosas: los intercambios de la última hora (hasta cinco) y las notas de `notas.md`, que no caducan. Las notas se añaden con `/cv recuerda <texto>` o las propone el propio agente cuando le cuentas algo duradero (tu orientación, tus planes); en ambos casos las escribe el programa y te lo dice. `/cv notas` las lista y `/cv olvida N` borra una. `notas.md` es privado (no va a git) y `deploy.sh` trae al equipo la copia del servidor, para que un agente local trabaje con lo mismo.
 
-Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` (o «vale», «adelante», «hazlo»…) en los 30 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
+Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si pulsas el botón «Enviar» que acompaña a la propuesta, en los 30 minutos siguientes. Lo que escribas, aunque sea «sí», es conversación y nunca envía nada. Cualquier otro mensaje descarta la propuesta.
 
 ```
 tú:   /cv baja el IBI un nivel
 bot:  Lo bajaría del nivel 1 al 0: cuesta 1 punto de agenda y entra menos dinero cada mes.
       Propuesta: {"type": "set-tax", "level": 0}
-      Responde /cv si para enviarla. Gasta de verdad y no se puede deshacer.
-tú:   /cv si
+      Pulsa «Enviar» para mandarla. Gasta de verdad y no se puede deshacer.
+      [✅ Enviar] [✖ Cancelar]
+tú:   (pulsas Enviar)
 bot:  Hecho.
       Baja el impuesto municipal
       Agenda: 8 → 7 (-1)
@@ -196,7 +197,7 @@ No es una API oficial: puede cambiar sin aviso.
 
 ## Uso responsable
 
-Las normas de Civoria no mencionan la automatización, pero su `robots.txt` excluye `/jugar` para rastreadores y es un juego contra otras personas. Esto está pensado para consultar tu propia cuenta de forma puntual y para acciones sueltas que tú decides, no para un bot que juegue solo ni para sondear el servidor en bucle. La única lectura periódica es `vigila`: una petición cada 30 minutos. La cuenta que se arriesga es la tuya.
+Las normas de Civoria no mencionan la automatización, pero su `robots.txt` excluye `/jugar` para rastreadores y es un juego contra otras personas. Esto está pensado para consultar tu propia cuenta de forma puntual y para acciones sueltas que tú decides, no para un bot que juegue solo ni para sondear el servidor en bucle. La única lectura periódica es `vigila`: la partida y su prensa, cada 30 minutos. La cuenta que se arriesga es la tuya.
 
 ## Licencia
 

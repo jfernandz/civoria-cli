@@ -13,5 +13,5 @@ Herramienta para consultar la partida de Civoria del usuario. Detalles en `READM
 - `get`, `snap`, `estado`, `panel`, `decision`, `ui`, `text` y `shot` solo leen. Para actuar, `cmd` si la orden está en `COMANDOS.md`; si no, `pulsa`. Antes de un `click`, un `pulsa` o un `cmd` que gaste algo o no se pueda deshacer, di qué vas a pulsar y espera el visto bueno.
 - `./civ.py tg` manda texto plano (sin Markdown) al Telegram del usuario. Úsalo solo cuando lo pida; no leas ni imprimas `.env`.
 - Sin ventana pero con `CIVORIA_SESSION` (servidor), `estado`, `get` y `snap` funcionan como `python3 civ.py ...` sin navegador; `cmd`, `panel` y `pulsa` abren uno sin ventana mientras duran.
-- Nada de bucles que jueguen solos ni de sondear la API. La única lectura periódica es `vigila` (una petición cada 30 min, desde el temporizador del servidor); no añadas otras ni subas la frecuencia sin que el usuario lo pida.
+- Nada de bucles que jueguen solos ni de sondear la API. La única lectura periódica es `vigila` (partida y prensa, cada 30 min, desde el temporizador del servidor); no añadas otras ni subas la frecuencia sin que el usuario lo pida.
 - `profile/` y `snapshots/` son datos privados del usuario: no los copies fuera del proyecto ni los envíes a ningún servicio.

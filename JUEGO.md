@@ -48,3 +48,7 @@ Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la 
 - Licencia a una empresa: dinero y empleos; −1 de medio ambiente durante un tiempo. Concesión de un servicio: canon; −1 de satisfacción durante un tiempo. (Código; el panel no lo avisa.)
 - Decisiones: las opciones y sus efectos solo salen en el diálogo. Léelas con `civ.py decision` y resuélvelas con `resolve-decision`; pulsar el botón de la opción no las cierra. (Visto.)
 - Lo que se hace desde otro dispositivo no se refleja en una ventana ya abierta hasta recargarla. (Visto.)
+
+## Prensa
+
+- La prensa del pueblo sale de `python3 civ.py get '/api/facts?town=PUEBLO'` (el pueblo en minúsculas, como en `/api/game` → `town`): encuestas, obras, plenos, expedientes, debates, pactos. Cada noticia lleva `weight` de 1 (menor) a 3 (portada). No hace falta abrir el juego. (Visto.)

@@ -6,7 +6,7 @@ Ideas acordadas y aún sin hacer. Lo hecho se borra de aquí.
 
 Hecho: `civ.py vigila` cada 30 min por el bot de avisos, y el bot de juego ve los últimos avisos. Falta:
 
-- Saber qué enseña la API de la prensa y de la oposición contra ti (réplicas, expedientes): hoy solo se avisa de eventos, iniciativas del pleno, censura y encuesta.
+- Prensa de la provincia y de España (hoy solo la del pueblo) y titulares de tipos de noticia aún no vistos.
 - Avisar de plazos que vencen pronto (decisión, pleno, respuestas en Vecinos).
 
 ## Bot más ágil al explorar
@@ -18,7 +18,7 @@ Ideas, de más a menos efecto:
 - **Navegador en caliente.** Tras la primera lectura, dejar el Chromium sin ventana abierto unos minutos (p. ej. 5 sin uso) en vez de cerrarlo: las lecturas siguientes pasarían de ~45 s a 1-2 s. Coste: memoria y calor en la Pi mientras dura; choca con «usar el navegador lo mínimo», por eso el tiempo límite.
 - **Foto de todos los paneles.** Una orden que vuelque Hoy, Cuentas, Vecinos, Construir, Pleno, Pactos y Elecciones de una vez a un fichero, que el agente consulta sin volver a abrir nada mientras no cambie la partida.
 - **Varias órdenes por propuesta.** Que el agente pueda proponer una lista («licencia + agua + recibir a mayores») y se confirme una vez; se envían en orden y se para en la primera que falle.
-- **Botones de Telegram.** Opciones y «Sí / No» como botones bajo el mensaje, en vez de escribir.
+- **Botones para elegir.** Las opciones de una decisión como botones bajo el mensaje (confirmar ya va con botones).
 - **Respuesta por partes.** Mandar primero lo que ya sabe por la API y completar después con lo que lea en los paneles.
 
 ## Imágenes (capturas de pantalla)

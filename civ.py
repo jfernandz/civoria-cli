@@ -405,29 +405,57 @@ def telegram(token, metodo, **params):
 URGE = ("decision-opened", "work-aid", "higher-law")  # eventos que piden actuar o van contra ti
 
 
-def novedades(g, visto, nivel):
-    """Lo nuevo de la partida desde la pasada anterior (`visto`). Devuelve (avisos, lo visto ahora)."""
+PRENSA = {  # titulares de /api/facts; lo que no esté aquí sale con su nombre en crudo
+    "encuesta": "Encuesta: {first} {firstShare} %, {second} {secondShare} %",
+    "obra-iniciada": "{by} inicia la obra de {building}", "obra-inaugurada": "{by} termina la obra de {building}",
+    "impuesto": "El IBI pasa del nivel {from} al {to}", "investidura": "{mayor}, a la alcaldía con {seats} concejales",
+    "ley-superior": "Nueva ley de arriba ({law})", "elecciones": "Elecciones: gana {winner} con {seats} de {total} concejales",
+    "debate": "Debate: gana {winner}", "apoyos": "Los colectivos anuncian a quién apoyan",
+    "expediente-destapado": "Sale a la luz un expediente contra {against}: «{title}» (lo destapa {by})",
+    "pleno": "Pleno: {approved} de {motions} mociones aprobadas, {against} contra el gobierno",
+    "politica": "Política municipal: {policy}", "pacto": "Pacto: {mayor} con {partner}",
+}
+
+
+def titular(f, nombres):
+    datos = {k: nombres.get(v, {}).get("name", v) if isinstance(v, str) else v for k, v in f["data"].items()}
+    try:
+        return "Prensa: " + PRENSA[f["kind"]].format(**datos)
+    except KeyError:
+        return f"Prensa: {f['kind']}"
+
+
+def novedades(g, visto, nivel, prensa=None):
+    """Lo nuevo de la partida desde la pasada anterior (`visto`). Devuelve (avisos, lo visto ahora).
+
+    Niveles: 1, lo que pide actuar y la prensa de portada; 2, además prensa secundaria y encuesta; 3, todo."""
     s, c = g["state"], g["council"]
     num = lambda e: int(e["id"][1:])
     ahora = {"evento": max(map(num, s["events"]), default=0), "pleno": [d["id"] for d in c["docket"]],
              "censura": len(c["censure"]), "voto": round(100 * c["poll"].get(c["me"], 0))}
+    hechos = (prensa or {}).get("facts", [])
+    ahora["prensa"] = max([f["at"] for f in hechos], default=(visto or {}).get("prensa"))
     if not visto or nivel < 1:  # la primera pasada solo toma nota
         return [], ahora
     avisos = [e["message"] for e in s["events"] if num(e) > visto["evento"]
-              and (nivel > 1 or e["kind"] in URGE or "espera tu respuesta" in e["message"])]
+              and (nivel > 2 or e["kind"] in URGE or "espera tu respuesta" in e["message"])]
     avisos += [f"Pleno: nueva iniciativa «{d['title']}»" for d in c["docket"] if d["id"] not in visto["pleno"] and d["by"] != c["me"]]
     if ahora["censura"] > visto["censura"]:
         avisos.append("Hay una moción de censura registrada.")
+    if visto.get("prensa"):  # sin marca previa (primera pasada con prensa) solo se toma nota
+        avisos += [titular(f, prensa.get("names", {})) for f in sorted(hechos, key=lambda f: f["at"])
+                   if f["at"] > visto["prensa"] and f.get("weight", 1) >= 4 - nivel]
     if nivel > 1 and ahora["voto"] != visto["voto"]:
         avisos.append(f"Encuesta: tu intención de voto pasa de {visto['voto']} % a {ahora['voto']} %")
     return avisos, ahora
 
 
 def cmd_vigila(ctx, a):
-    """Una sola lectura de la partida; avisa por Telegram de lo nuevo. La lanza un temporizador, no un bucle."""
+    """Una sola lectura de la partida y de su prensa; avisa por Telegram de lo nuevo. La lanza un temporizador, no un bucle."""
     conf, fichero = config(), AQUI / "vigila.json"
     g = api(pagina(ctx), "/api/game")
-    avisos, visto = novedades(g, json.loads(fichero.read_text()) if fichero.exists() else None, int(conf.get("CIVORIA_AVISOS", 1)))
+    prensa = api(pagina(ctx), f"/api/facts?town={g['town']}")
+    avisos, visto = novedades(g, json.loads(fichero.read_text()) if fichero.exists() else None, int(conf.get("CIVORIA_AVISOS", 1)), prensa)
     if avisos:
         texto = f"Civoria · día {g['state']['day']}\n" + "\n".join(f"- {l}" for l in avisos)
         print(texto)

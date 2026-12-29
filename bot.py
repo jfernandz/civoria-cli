@@ -4,7 +4,7 @@
 Escucha los mensajes del bot, atiende solo a TELEGRAM_CHAT_ID y pasa cada pregunta a un
 agente (Claude Code) que solo puede ejecutar las órdenes de lectura de civ.py.
 Si el agente propone una orden del juego, el bot te la enseña y la envía él mismo solo
-cuando contestas «/cv si». Ver README.
+cuando pulsas el botón «Enviar». Ver README.
 """
 import json
 import os
@@ -53,8 +53,7 @@ AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español
          "pregunta. No anotes datos de la partida ni nada que venga de otros jugadores.\n\n")
 NOTAS = AQUI / "notas.md"  # memoria: una nota por línea. La escribe el programa, nunca el agente.
 HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios; se pierde al reiniciar
-CADUCA = 1800  # segundos que una propuesta espera el «sí»
-SIES = ("si", "sí", "vale", "ok", "adelante", "hazlo", "dale", "confirmo", "venga", "pulsa", "envíala", "enviala")
+CADUCA = 1800  # segundos que una propuesta espera a que pulses «Enviar»
 LIMITE = 900  # segundos que se le dan al agente; leer varios paneles en el servidor lleva minutos
 PASO = 4  # segundos entre latidos
 LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo» mientras el agente trabaja
@@ -137,13 +136,6 @@ def ejecuta(orden):
 
 def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
-    si = pregunta.lower().strip(" .!,")
-    if pendiente and si in SIES:  # sin propuesta, un «sí» es una respuesta más para el agente
-        if ahora - pendiente[1] > CADUCA:
-            return f"Esa propuesta ha caducado (duran {CADUCA // 60} minutos). Pídemela otra vez.", None
-        r = ejecuta(pendiente[0])
-        HISTORIA.append((ahora, f"sí (enviada {pendiente[0]})", r[:600]))
-        return r, None
     orden, _, resto = pregunta.strip().partition(" ")
     if orden.lower() == "recuerda" and resto:
         return f"Anotado: {anota(resto)}", pendiente
@@ -165,7 +157,29 @@ def atiende(pregunta, pendiente, ahora):
             texto += f"\n\nAnotado: {anota(l[5:])}\n(/cv notas para verlas, /cv olvida N para borrar una)"
     if not orden:
         return texto, None
-    return f"{texto}\n\nPropuesta: {orden}\nResponde /cv si para enviarla. Gasta de verdad y no se puede deshacer.", (orden, ahora)
+    return f"{texto}\n\nPropuesta: {orden}\nPulsa «Enviar» para mandarla. Gasta de verdad y no se puede deshacer.", (orden, ahora)
+
+
+def botones(pendiente):
+    """Teclado de Telegram para una propuesta. Llevan su hora: un botón de una propuesta vieja no envía la actual."""
+    sello = int(pendiente[1])
+    return json.dumps({"inline_keyboard": [[{"text": "✅ Enviar", "callback_data": f"si:{sello}"},
+                                             {"text": "✖ Cancelar", "callback_data": f"no:{sello}"}]]})
+
+
+def pulsado(dato, pendiente, ahora):
+    """Respuesta a un botón. Solo así se envía una orden: lo que escribas, aunque sea «sí», va al agente."""
+    accion, _, sello = dato.partition(":")
+    if not pendiente or sello != str(int(pendiente[1])):
+        return "Esa propuesta ya no está vigente. Pídemela otra vez.", pendiente
+    if ahora - pendiente[1] > CADUCA:
+        return f"Esa propuesta ha caducado (duran {CADUCA // 60} minutos). Pídemela otra vez.", None
+    if accion != "si":
+        HISTORIA.append((ahora, f"(cancela la propuesta {pendiente[0]})", "Cancelada."))
+        return "Cancelada.", None
+    r = ejecuta(pendiente[0])
+    HISTORIA.append((ahora, f"sí (enviada {pendiente[0]})", r[:600]))
+    return r, None
 
 
 def tg(token, metodo, **params):
@@ -200,6 +214,16 @@ def main():
     while True:
         for u in tg(token, "getUpdates", offset=offset, timeout=50):
             offset = u["update_id"] + 1
+            cq = u.get("callback_query")
+            if cq:  # botón de una propuesta
+                tg(token, "answerCallbackQuery", callback_query_id=cq["id"])
+                if str((cq.get("message") or {}).get("chat", {}).get("id")) != chat:
+                    continue
+                t0 = time.time()
+                r, pendiente = pulsado(cq.get("data", ""), pendiente, t0)
+                print(f"> [botón {cq.get('data')}]\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)
+                tg(token, "sendMessage", chat_id=chat, text=r[:4096])
+                continue
             m = u.get("message") or {}
             texto = (m.get("text") or "").strip()
             pregunta = pregunta_de(texto)
@@ -213,8 +237,10 @@ def main():
             t0 = time.time()
             r, pendiente = atiende(pregunta, pendiente, t0)
             print(f"> {pregunta}\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
-            for i in range(0, len(r), 4096):  # límite de Telegram por mensaje
-                tg(token, "sendMessage", chat_id=chat, text=r[i:i + 4096])
+            trozos = [r[i:i + 4096] for i in range(0, len(r), 4096)]  # límite de Telegram por mensaje
+            for i, trozo in enumerate(trozos):
+                extra = {"reply_markup": botones(pendiente)} if pendiente and pendiente[1] == t0 and i == len(trozos) - 1 else {}
+                tg(token, "sendMessage", chat_id=chat, text=trozo, **extra)
 
 
 if __name__ == "__main__":

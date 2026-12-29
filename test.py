@@ -1,3 +1,4 @@
+import json
 """Comprobaciones de bot.py y civ.py que no necesitan red: python3 test.py"""
 import bot
 from civ import cambios, marca
@@ -37,14 +38,13 @@ bot.ejecuta = lambda orden: enviadas.append(orden) or "Hecho."
 bot.responde = lambda p: 'Propongo bajarlo.\nORDEN: {"type": "set-tax", "level": 0}' if "baja" in p else "Tienes 8 puntos."
 r, pend = atiende("baja el IBI", None, 1000)
 assert "Propuesta:" in r and pend and not enviadas
-assert atiende("sí", pend, 1000 + bot.CADUCA + 1) == ("Esa propuesta ha caducado (duran 30 minutos). Pídemela otra vez.", None) and not enviadas
-assert atiende("si", None, 1000)[0] == "Tienes 8 puntos." and not enviadas  # «sí» sin propuesta: va al agente
-r, pend2 = atiende("¿cuánta agenda tengo?", pend, 1001)                 # otra pregunta la descarta
-assert pend2 is None and not enviadas
-assert atiende("Sí.", pend, 1005) == ("Hecho.", None) and enviadas == ['{"type": "set-tax", "level": 0}']
-# Otras formas de decir que sí valen solo si hay propuesta; sin ella son una pregunta normal.
-assert atiende("vale", pend, 1006)[0] == "Hecho." and len(enviadas) == 2
-assert atiende("vale", None, 1006)[0] == "Tienes 8 puntos." and len(enviadas) == 2
+sello = f"si:{int(pend[1])}"
+assert bot.pulsado(sello, pend, 1000 + bot.CADUCA + 1) == ("Esa propuesta ha caducado (duran 30 minutos). Pídemela otra vez.", None) and not enviadas
+assert atiende("si", None, 1000)[0] == "Tienes 8 puntos." and atiende("sí", pend, 1001)[1] is None and not enviadas  # escribir «sí» nunca envía
+assert bot.pulsado("si:999", pend, 1005)[0].startswith("Esa propuesta ya no") and bot.pulsado(sello, None, 1005)[1] is None and not enviadas  # botón viejo
+assert bot.pulsado(f"no:{int(pend[1])}", pend, 1005) == ("Cancelada.", None) and not enviadas
+assert bot.pulsado(sello, pend, 1005) == ("Hecho.", None) and enviadas == ['{"type": "set-tax", "level": 0}']
+assert json.loads(bot.botones(pend))["inline_keyboard"][0][0]["callback_data"] == sello
 
 # Consecuencias de una orden: solo lo que cambia, con su diferencia.
 def partida(agenda, caja, pop, tax):
@@ -96,7 +96,8 @@ r, pend = atiende("haz x", None, 3000)
 assert pend[0] == '{"type": "x"}' and "Anotado: a" in r and "Propuesta:" in r
 
 # Dos bots: con CIVORIA_BOT_TOKEN se escucha en ese, se limpia el menú del de avisos y vale texto sin /cv.
-llamadas, cola = [], [[{"update_id": 7, "message": {"chat": {"id": 5}, "text": "hola"}},
+llamadas, cola = [], [[{"update_id": 10, "callback_query": {"id": "q", "data": "si:1", "message": {"chat": {"id": 5}}}},
+                       {"update_id": 11, "callback_query": {"id": "q", "data": "si:1", "message": {"chat": {"id": 666}}}}], [{"update_id": 7, "message": {"chat": {"id": 5}, "text": "hola"}},
                        {"update_id": 8, "message": {"chat": {"id": 5}, "text": "/start"}},
                        {"update_id": 9, "message": {"chat": {"id": 666}, "text": "intruso"}}]]
 def tg_falso(token, metodo, **p):
@@ -118,13 +119,23 @@ ev = lambda n, kind, m: {"id": f"e{n}", "kind": kind, "message": m}
 g = {"state": {"events": [ev(1, "month-closed", "Cierre")]},
      "council": {"me": "yo", "docket": [{"id": "a", "by": "uv", "title": "Parque"}], "censure": [], "poll": {"yo": 0.5}}}
 avisos, visto = civ.novedades(g, None, 2)
-assert avisos == [] and visto == {"evento": 1, "pleno": ["a"], "censura": 0, "voto": 50}
+assert avisos == [] and visto == {"evento": 1, "pleno": ["a"], "censura": 0, "voto": 50, "prensa": None}
 g["state"]["events"] += [ev(2, "month-closed", "Otro cierre"), ev(3, "decision-opened", "Avería")]
 g["council"]["docket"] += [{"id": "b", "by": "uv", "title": "Bus"}, {"id": "c", "by": "yo", "title": "Mía"}]
 g["council"]["poll"]["yo"] = 0.47
 assert civ.novedades(g, visto, 1)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»"]
-assert civ.novedades(g, visto, 2)[0] == ["Otro cierre", "Avería", "Pleno: nueva iniciativa «Bus»", "Encuesta: tu intención de voto pasa de 50 % a 47 %"]
-assert civ.novedades(g, visto, 0)[0] == [] and civ.novedades(g, civ.novedades(g, visto, 1)[1], 2)[0] == []
+assert civ.novedades(g, visto, 2)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»", "Encuesta: tu intención de voto pasa de 50 % a 47 %"]
+assert civ.novedades(g, visto, 3)[0][0] == "Otro cierre"
+assert civ.novedades(g, visto, 0)[0] == [] and civ.novedades(g, civ.novedades(g, visto, 1)[1], 3)[0] == []
+# Prensa: la primera vez solo toma nota; luego filtra por importancia (nivel 1 → 3, nivel 2 → 2 y 3, nivel 3 → todo).
+hecho = lambda at, kind, w, **d: {"at": at, "kind": kind, "weight": w, "data": d}
+pr = {"names": {"h:1": {"name": "Aroa"}}, "facts": [hecho("2026-01-01", "impuesto", 1, **{"from": 1, "to": 0})]}
+visto = civ.novedades(g, visto, 1, pr)[1]
+assert visto["prensa"] == "2026-01-01" and civ.novedades(g, visto, 3, pr)[0] == []
+pr["facts"] += [hecho("2026-01-03", "rara", 3), hecho("2026-01-02", "debate", 2, winner="h:1"), hecho("2026-01-04", "impuesto", 1, **{"from": 0, "to": 1})]
+assert civ.novedades(g, visto, 1, pr)[0] == ["Prensa: rara"]
+assert civ.novedades(g, visto, 2, pr)[0] == ["Prensa: Debate: gana Aroa", "Prensa: rara"]
+assert civ.novedades(g, visto, 3, pr)[0][-1] == "Prensa: El IBI pasa del nivel 0 al 1" and civ.novedades(g, visto, 3)[1]["prensa"] == "2026-01-01"
 
 bot.tg, bot.atiende = tg_falso, lambda p, pend, ahora: (f"eco {p}", None)
 bot.config = lambda: {"CIVORIA_BOT_TOKEN": "JUEGO", "TELEGRAM_BOT_TOKEN": "AVISOS", "TELEGRAM_CHAT_ID": "5"}
@@ -135,6 +146,6 @@ with contextlib.redirect_stdout(io.StringIO()):
     except KeyboardInterrupt:
         pass
 assert ("JUEGO", "sendMessage", "eco hola") in llamadas                      # texto sin /cv, por el bot de juego
-assert [l for l in llamadas if l[1] == "sendMessage"] == [("JUEGO", "sendMessage", "eco hola")]   # ni /start ni el intruso
+assert [l[2] for l in llamadas if l[1] == "sendMessage"] == ["eco hola", "Esa propuesta ya no está vigente. Pídemela otra vez."]  # ni /start ni intrusos; botón sin propuesta, una vez
 assert ("AVISOS", "setMyCommands", None) in llamadas and not any(l[0] == "AVISOS" and l[1] == "getUpdates" for l in llamadas)
 print("ok")
