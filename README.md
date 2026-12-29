@@ -99,6 +99,8 @@ La cookie caduca a los 30 días de iniciar sesión; cuando `estado` diga que ha 
 - Al arrancar descarta los mensajes pendientes, y atiende las preguntas de una en una.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
+El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
+
 Para **actuar**, pídeselo con palabras («/cv baja el IBI»). El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` en los 10 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
 
 ```

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Despliega o actualiza el bot en un servidor Debian por SSH (necesita sudo allí).
 #   ./deploy.sh HOST          instala lo que falte, trae el código de GitHub y reinicia el bot
-#   ./deploy.sh HOST --env    además reescribe su .env: Telegram (de tu .env) y la sesión del juego
+#   ./deploy.sh HOST --env    además reescribe su .env: Telegram y CIVORIA_MODEL (de tu .env) y la sesión del juego
 #                             (de la ventana abierta). Hazlo la primera vez y cuando caduque la cookie.
 set -euo pipefail
 host=${1:?Uso: ./deploy.sh HOST [--env]}
@@ -38,8 +38,8 @@ REMOTO
 
 if [ "${2:-}" = "--env" ]; then
     # Se arma entero aquí antes de enviar: si falta algo, el .env del servidor no se toca.
-    env_txt=$(grep -E '^TELEGRAM_(BOT_TOKEN|CHAT_ID)=' .env && ./civ.py cookie)
-    [ "$(printf '%s\n' "$env_txt" | wc -l)" -eq 3 ] || { echo "Faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID en .env" >&2; exit 1; }
+    env_txt=$(grep -E '^(TELEGRAM_(BOT_TOKEN|CHAT_ID)|CIVORIA_MODEL)=' .env && ./civ.py cookie)
+    [ "$(printf '%s\n' "$env_txt" | grep -cE '^TELEGRAM_(BOT_TOKEN|CHAT_ID)=')" -eq 2 ] || { echo "Faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID en .env" >&2; exit 1; }
     printf '%s\n' "$env_txt" | ssh "$host" 'sudo -u civoria -H sh -c "umask 077; cat > /opt/civoria/civoria-cli/.env"'
     echo ".env del servidor actualizado (Telegram y sesión del juego)"
 fi
