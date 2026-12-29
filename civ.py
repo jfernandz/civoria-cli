@@ -20,9 +20,10 @@
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
   ./civ.py cookie          imprime CIVORIA_SESSION=... para usar estado/get/snap sin navegador
 
-Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador.
+Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador, y cmd
+abre un Chromium sin ventana solo mientras dura la orden.
 """
-import argparse, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 try:
@@ -313,6 +314,18 @@ def main():
     if sync_playwright is None:
         sys.exit("Esta orden necesita el navegador (Playwright). Sin él solo funcionan estado, get y snap con CIVORIA_SESSION, y tg.")
     with sync_playwright() as p:
+        if a.cmd == "cmd" and (sesion := config().get("CIVORIA_SESSION")):
+            # Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta
+            # órdenes enviadas desde su web, así que se abre una página ligera suya (sin el mapa 3D).
+            browser = p.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("chromium-browser"))
+            try:
+                ctx = browser.new_context()
+                ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
+                                  "secure": True, "httpOnly": True, "sameSite": "Lax"}])
+                ctx.new_page().goto("https://civoria.es/normas")
+                return cmd_cmd(ctx, a)
+            finally:
+                browser.close()
         browser = conecta(p, lanzar=a.cmd in ("login", "open"))
         globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
 

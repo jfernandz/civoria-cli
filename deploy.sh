@@ -22,6 +22,9 @@ sudo chmod 750 /opt/civoria
 sudo test -d "$dir/.git" || sudo -u civoria -H git clone -q "$REPO" "$dir"
 sudo -u civoria -H git -C "$dir" pull -q --ff-only
 sudo test -x /opt/civoria/.local/bin/claude || sudo -u civoria -H bash -c 'cd ~ && curl -fsSL https://claude.ai/install.sh | bash' >/dev/null
+# Playwright solo para enviar órdenes: abre el Chromium del sistema sin ventana mientras dura cada una.
+sudo test -x /opt/civoria/venv/bin/python || { sudo -u civoria -H python3 -m venv /opt/civoria/venv && sudo -u civoria -H /opt/civoria/venv/bin/pip install -q playwright; }
+command -v chromium >/dev/null || command -v chromium-browser >/dev/null || echo "Aviso: no hay Chromium en el servidor; el bot podrá consultar pero no enviar órdenes." >&2
 sudo install -m 644 "$dir/civoria-bot.service" /etc/systemd/system/civoria-bot.service
 sudo systemctl daemon-reload
 echo "Código: $(sudo -u civoria git -C "$dir" log --oneline -1) · Claude Code $(sudo -u civoria -H /opt/civoria/.local/bin/claude --version)"

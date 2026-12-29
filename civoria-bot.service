@@ -10,7 +10,8 @@ WorkingDirectory=/opt/civoria/civoria-cli
 # Claude Code se instala en el home del usuario. El fichero de entorno lleva CLAUDE_CODE_OAUTH_TOKEN.
 Environment=PATH=/opt/civoria/.local/bin:/usr/bin:/bin
 EnvironmentFile=/etc/default/civoria-bot.env
-ExecStart=/usr/bin/python3 bot.py
+# El Python del entorno virtual, que tiene Playwright para enviar órdenes; el agente usa el del sistema.
+ExecStart=/opt/civoria/venv/bin/python bot.py
 Restart=always
 RestartSec=15
 NoNewPrivileges=true

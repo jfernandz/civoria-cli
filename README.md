@@ -76,9 +76,25 @@ La cookie caduca a los 30 días de iniciar sesión; cuando `estado` diga que ha 
 `bot.py` escucha los mensajes de tu bot y, cuando escribes `/civoria <pregunta>` (o su alias corto, `/cv <pregunta>`), se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta. Solo biblioteca estándar.
 
 - Solo atiende al chat de `TELEGRAM_CHAT_ID`; cualquier otro se ignora.
-- El agente solo puede ejecutar `python3 civ.py estado`, `snap` y `get`, y leer ficheros del proyecto salvo `.env` y `profile/`. No puede pulsar nada en el juego, enviar a Telegram, editar ni usar la red.
+- El agente solo puede leer: ejecuta `python3 civ.py estado`, `snap` y `get`, y lee ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego, ni a Telegram, ni editar, ni usar la red.
 - Al arrancar descarta los mensajes pendientes, y atiende las preguntas de una en una.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
+
+Para **actuar**, pídeselo con palabras («/cv baja el IBI»). El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si contestas `/cv si` en los 10 minutos siguientes. Cualquier otro mensaje descarta la propuesta.
+
+```
+tú:   /cv planta cara con los alcaldes
+bot:  Elegiría «Plantarte con los alcaldes»: +4 de popularidad, gratis.
+      Propuesta: {"type": "resolve-decision", "event": "mayors-front@1125", "option": 0}
+      Responde /cv si para enviarla. Gasta de verdad y no se puede deshacer.
+tú:   /cv si
+bot:  Frente de alcaldes: Plantarte con los alcaldes
+      Hecho. Día 1143 · popularidad 47.1 · agenda 8 · caja 187386 €
+```
+
+El juego solo acepta órdenes enviadas desde su propia web, así que para cada una el servidor abre un Chromium sin ventana durante un par de segundos y lo cierra. Las consultas no abren navegador.
+
+El agente compone las órdenes a partir de [COMANDOS.md](COMANDOS.md), que no está verificado: revisa la propuesta antes de decir que sí. En particular, los textos de las opciones de una decisión no vienen en los datos de la partida, así que el agente no puede saber qué significa cada número de opción.
 
 ### Despliegue
 
@@ -89,7 +105,7 @@ La cookie caduca a los 30 días de iniciar sesión; cuando `estado` diga que ha 
 ./deploy.sh servidor         # tras subir cambios: trae el código de GitHub y reinicia el bot
 ```
 
-Crea el usuario `civoria` (sin `sudo`), clona el repositorio en `/opt/civoria/civoria-cli`, instala Claude Code para ese usuario, instala el servicio `civoria-bot.service` y lo reinicia. Con `--env` escribe además el `.env` del servidor con tu Telegram y tu sesión del juego. Se puede ejecutar las veces que haga falta.
+Crea el usuario `civoria` (sin `sudo`), clona el repositorio en `/opt/civoria/civoria-cli`, instala Claude Code y un entorno virtual con Playwright para ese usuario, instala el servicio `civoria-bot.service` y lo reinicia. Con `--env` escribe además el `.env` del servidor con tu Telegram y tu sesión del juego. Se puede ejecutar las veces que haga falta.
 
 Lo único que hay que hacer a mano, una vez al año, es darle a Claude Code su credencial. En tu equipo, `claude setup-token` genera un token; guárdalo en el servidor sin que se vea al pegarlo:
 
