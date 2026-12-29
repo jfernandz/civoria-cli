@@ -38,4 +38,13 @@ assert cambios(partida(8, 173286, 53.4, 1), partida(7, 173286, 54.9, 0)) == [
     "Agenda: 8 → 7 (-1)", "Popularidad: 53.4 → 54.9 (+1.5)", "Nivel de IBI: 1 → 0 (-1)"]
 assert cambios(partida(8, 187386, 43.1, 1), partida(8, 182686, 46.1, 1)) == ["Caja (€): 187386 → 182686 (-4700)", "Popularidad: 43.1 → 46.1 (+3)"]
 assert cambios(partida(8, 1, 50, 1), partida(8, 1, 50, 1)) == []
+
+# Un fallo de red con Telegram se reintenta en vez de tumbar el bot.
+fallos = [SystemExit("corte"), SystemExit("corte")]
+def telegram_falso(token, metodo, **p):
+    if fallos:
+        raise fallos.pop()
+    return ["ok", metodo]
+bot.telegram, bot.time.sleep = telegram_falso, lambda s: None
+assert bot.tg("t", "getUpdates") == ["ok", "getUpdates"] and not fallos
 print("ok")

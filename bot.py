@@ -78,29 +78,40 @@ def atiende(pregunta, pendiente, ahora):
     return f"{texto}\n\nPropuesta: {orden}\nResponde /cv si para enviarla. Gasta de verdad y no se puede deshacer.", (orden, ahora)
 
 
+def tg(token, metodo, **params):
+    # Un corte de red con Telegram no debe tumbar el bot (al reiniciar se pierden el mensaje y la propuesta pendiente).
+    for espera in (2, 5, 15, 30):
+        try:
+            return telegram(token, metodo, **params)
+        except SystemExit as e:
+            print(f"{e}; reintento en {espera} s", flush=True)
+            time.sleep(espera)
+    return telegram(token, metodo, **params)  # si sigue fallando, que systemd lo reinicie
+
+
 def main():
     conf = config()
     token, chat = conf["TELEGRAM_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]
     # Al arrancar se salta lo pendiente: no se contesta a preguntas viejas ni se repite una que hizo caer el bot.
-    viejo = telegram(token, "getUpdates", offset=-1)
+    viejo = tg(token, "getUpdates", offset=-1)
     offset = viejo[-1]["update_id"] + 1 if viejo else 0
     # Que /cv y /civoria salgan al teclear «/», sin borrar los comandos de otros usos del mismo bot.
-    menu = [c for c in telegram(token, "getMyCommands") if c["command"] not in ("cv", "civoria")]
+    menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria")]
     menu += [{"command": "cv", "description": "Civoria: pregunta por tu partida o pide una acción"},
              {"command": "civoria", "description": "Civoria: lo mismo que /cv"}]
-    telegram(token, "setMyCommands", commands=json.dumps(menu))
+    tg(token, "setMyCommands", commands=json.dumps(menu))
     pendiente = None
     while True:
-        for u in telegram(token, "getUpdates", offset=offset, timeout=50):
+        for u in tg(token, "getUpdates", offset=offset, timeout=50):
             offset = u["update_id"] + 1
             m = u.get("message") or {}
             pregunta = pregunta_de(m.get("text") or "")
             if str(m.get("chat", {}).get("id")) != chat or pregunta is None:
                 continue  # ni otros chats ni otros comandos
-            telegram(token, "sendChatAction", chat_id=chat, action="typing")
+            tg(token, "sendChatAction", chat_id=chat, action="typing")
             r, pendiente = atiende(pregunta, pendiente, time.time())
             for i in range(0, len(r), 4096):  # límite de Telegram por mensaje
-                telegram(token, "sendMessage", chat_id=chat, text=r[i:i + 4096])
+                tg(token, "sendMessage", chat_id=chat, text=r[i:i + 4096])
 
 
 if __name__ == "__main__":
