@@ -269,6 +269,8 @@ def ir(page, ruta):
         hits = [i for i, t in enumerate(nombres) if t.lower().startswith(nombre.lower())]
         if len(hits) != 1:
             sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}")
+        if "is-on" in (botones.nth(hits[0]).get_attribute("class") or ""):
+            continue  # ya abierta: volver a pulsarla la cerraría
         pulsa(botones.nth(hits[0]))
         page.wait_for_timeout(800)
 
