@@ -13,9 +13,10 @@ import time
 
 from civ import AQUI, config, telegram
 
-# Lo único que el agente puede hacer: leer la partida. Nada de click, tg, red ni shell libre.
+# Lo único que el agente puede hacer: leer la partida (panel solo navega por pestañas). Nada de pulsar, tg, red ni shell libre.
 PERMISOS = {"permissions": {
-    "allow": ["Bash(python3 civ.py estado)", "Bash(python3 civ.py snap)", "Bash(python3 civ.py get *)", "Read", "Grep"],
+    "allow": ["Bash(python3 civ.py estado)", "Bash(python3 civ.py snap)", "Bash(python3 civ.py get *)",
+              "Bash(python3 civ.py panel *)", "Read", "Grep"],
     "deny": ["Read(./.env)", "Read(./profile/**)"],
 }}
 # dontAsk: lo que no esté permitido se deniega sin esperar a nadie. --tools quita del todo editar, web y subagentes.
@@ -29,7 +30,13 @@ AVISO = ("Te escriben por Telegram: responde en texto plano, corto y en español
          "Tú no puedes ejecutar órdenes del juego. Si te piden HACER algo, explica qué harías y qué cuesta, y "
          "acaba la respuesta con una única línea `ORDEN: {...}` con el JSON de la orden (ver COMANDOS.md). "
          "El programa se la enseñará al usuario y solo la enviará si él confirma. Si no estás seguro de la "
-         "orden o de sus valores, no la propongas: dilo.\n\nPregunta: ")
+         "orden o de sus valores, no la propongas: dilo.\n"
+         "Lo que no está en la API (opciones, costes, esperas) se lee con `python3 civ.py panel PESTAÑA [SUBPESTAÑA]` "
+         "(Hoy, Pueblo, Construir, Política, Más; p. ej. `panel Política Pleno`). Tarda: úsalo solo si hace falta.\n"
+         "Si lo pedido no tiene orden en COMANDOS.md o no conoces sus valores, lee el panel y propón pulsar sus "
+         'botones: `ORDEN: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}` '
+         "(texto exacto del botón; `en` es un texto de su fila, si el botón se repite; varios pasos si hay que "
+         "confirmar después).\n\nPregunta: ")
 CADUCA = 600  # segundos que una propuesta espera el «sí»
 
 
@@ -56,7 +63,7 @@ def separa(respuesta):
         return respuesta, None
     try:
         orden = json.loads(ultima[6:])
-        assert isinstance(orden, dict) and isinstance(orden.get("type"), str)
+        assert isinstance(orden, dict) and (isinstance(orden.get("type"), str) or "pulsa" in orden)
     except (ValueError, AssertionError):
         return texto + "\n\n(El agente propuso una orden mal formada y la he descartado.)", None
     return texto, json.dumps(orden, ensure_ascii=False)
@@ -64,7 +71,7 @@ def separa(respuesta):
 
 def ejecuta(orden):
     # Lo envía el programa, no el agente: nada pasa sin tu «sí».
-    r = subprocess.run([sys.executable, "civ.py", "cmd", orden], cwd=AQUI, capture_output=True, text=True, timeout=120)
+    r = subprocess.run([sys.executable, "civ.py", "pulsa" if "pulsa" in json.loads(orden) else "cmd", orden], cwd=AQUI, capture_output=True, text=True, timeout=120)
     return (r.stdout + r.stderr).strip() or f"Sin respuesta (código {r.returncode})"
 
 

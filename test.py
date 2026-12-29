@@ -20,6 +20,7 @@ assert separa("ORDEN: {\"type\": \"a\"}\ny luego más texto")[1] is None   # sol
 
 # Confirmación: nada se envía sin un «sí» posterior a la propuesta y antes de que caduque.
 enviadas = []
+ejecuta_real = bot.ejecuta
 bot.ejecuta = lambda orden: enviadas.append(orden) or "Hecho."
 bot.responde = lambda p: 'Propongo bajarlo.\nORDEN: {"type": "set-tax", "level": 0}' if "baja" in p else "Tienes 8 puntos."
 r, pend = atiende("baja el IBI", None, 1000)
@@ -47,4 +48,14 @@ def telegram_falso(token, metodo, **p):
     return ["ok", metodo]
 bot.telegram, bot.time.sleep = telegram_falso, lambda s: None
 assert bot.tg("t", "getUpdates") == ["ok", "getUpdates"] and not fallos
+
+# La alternativa de pulsar botones también pasa por la confirmación, y va a `pulsa`, no a `cmd`.
+PULSA = '{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}'
+assert bot.separa("Lo pulso.\nORDEN: " + PULSA) == ("Lo pulso.", PULSA)
+llamadas = []
+real = bot.subprocess.run
+bot.subprocess.run = lambda args, **k: llamadas.append(args[2]) or type("R", (), {"stdout": "ok", "stderr": "", "returncode": 0})
+ejecuta_real(PULSA); ejecuta_real('{"type": "set-tax", "level": 0}')
+bot.subprocess.run = real
+assert llamadas == ["pulsa", "cmd"], llamadas
 print("ok")

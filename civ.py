@@ -33,6 +33,7 @@ except ImportError:  # en un servidor sin navegador basta el modo cookie (CIVORI
 
 AQUI = Path(__file__).parent
 SNAPS = AQUI / "snapshots"
+SIN_VENTANA = False  # True cuando main() abre su propio Chromium (servidor)
 PUERTO = 9222  # shortcut: puerto fijo, cámbialo si ya tienes otro Chromium en depuración
 JUGAR = "https://civoria.es/jugar"
 RUTAS_SNAP = ["/api/game", "/api/sync", "/api/nation", "/api/nation/me", "/api/elections",
@@ -45,6 +46,9 @@ FILAS = f"""idxs => {{ const all = [...document.querySelectorAll('{SEL}')];
   return idxs.map(i => {{ let n = all[i]; const otros = idxs.filter(j => j !== i).map(j => all[j]);
     while (n.parentElement && !otros.some(o => n.parentElement.contains(o))) n = n.parentElement;
     return (n.innerText || '').trim().replace(/\\s+/g, ' '); }}); }}"""
+# Sin tarjeta gráfica, dibujar el mapa 3D lo bloquea todo: se le deja un fotograma cada 3 s y los paneles van fluidos.
+FRENO_3D = """(() => { const raf = window.requestAnimationFrame.bind(window); let ultimo = 0;
+  window.requestAnimationFrame = cb => raf(ts => { if (ts - ultimo > 3000) { ultimo = ts; cb(ts); } else window.requestAnimationFrame(cb); }); })()"""
 FETCH = """async ([p, d]) => { const r = await fetch(p, d ? {method: 'POST', headers: {'content-type': 'application/json'},
   body: JSON.stringify(d), credentials: 'same-origin'} : {credentials: 'same-origin'}); return [r.status, await r.text()] }"""
 
@@ -237,8 +241,51 @@ def cmd_click(ctx, a):
     el = page.locator(SEL).nth(i)
     if el.evaluate(ETIQUETA) != texto:  # la pantalla cambió entre listar y pulsar: no pulses otra cosa
         sys.exit("La pantalla ha cambiado, repite la orden")
-    el.click()
+    pulsa(el)
     print(f"Pulsado: {texto}" + (f" · en: {hits[0][2][:110]}" if len(hits[0]) > 2 else ""))
+
+
+def pulsa(el):
+    # En el navegador sin ventana el clic de ratón espera fotogramas que no llegan (FRENO_3D): se pulsa desde la página.
+    el.evaluate("e => e.click()") if SIN_VENTANA else el.click()
+
+
+def ir(page, ruta):
+    """Abre un panel pulsando solo en la barra de pestañas y en las subpestañas: navegar no puede gastar nada."""
+    # shortcut: depende de las clases nav.cmdbar y .sheet__tabs de la web; si cambian, actualízalas aquí.
+    for nombre, sel in zip(ruta, ("nav.cmdbar", ".sheet__tabs")):
+        botones = page.locator(f"{sel} button, {sel} a")
+        nombres = [" ".join(t.split()) for t in botones.all_inner_texts()]
+        hits = [i for i, t in enumerate(nombres) if t.lower().startswith(nombre.lower())]
+        if len(hits) != 1:
+            sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}")
+        pulsa(botones.nth(hits[0]))
+        page.wait_for_timeout(800)
+
+
+def cmd_panel(ctx, a):
+    if len(a.ruta) > 2:
+        sys.exit("Como mucho, pestaña y subpestaña: ./civ.py panel Política Pleno")
+    ir(pagina(ctx), a.ruta)
+    cmd_text(ctx, a)
+
+
+def cmd_pulsa(ctx, a):
+    """Para lo que no tiene orden conocida: abre un panel y pulsa botones, como harías tú."""
+    try:
+        o = json.loads(a.json)
+        ruta, pasos = o["panel"], o["pulsa"]
+        assert isinstance(ruta, list) and 1 <= len(ruta) <= 2 and pasos and all(isinstance(p["texto"], str) for p in pasos)
+    except (ValueError, KeyError, TypeError, AssertionError):
+        sys.exit('Formato: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}')
+    page = pagina(ctx)
+    antes = api(page, "/api/game")
+    ir(page, ruta)
+    for p in pasos:
+        cmd_click(ctx, argparse.Namespace(texto=p["texto"], en=p.get("en")))
+        page.wait_for_timeout(1500)
+    print("\n".join(cambios(antes, api(page, "/api/game"))) or "No ha cambiado ningún indicador principal.")
+    print("Botones ahora en pantalla: " + " | ".join(t for _, t in page.evaluate(BOTONES))[:600])
 
 
 def cmd_shot(ctx, a):
@@ -332,6 +379,8 @@ def main():
     pc.add_argument("--en", help="texto de la fila, para elegir entre botones repetidos")
     sub.add_parser("shot").add_argument("fichero", nargs="?")
     sub.add_parser("cmd").add_argument("orden", help="orden del juego en JSON")
+    sub.add_parser("panel").add_argument("ruta", nargs="+", help="pestaña y, si la hay, subpestaña")
+    sub.add_parser("pulsa").add_argument("json", help="panel y botones que pulsar, en JSON")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
     if a.cmd == "tg":  # no necesita la ventana del juego
@@ -341,16 +390,25 @@ def main():
     if sync_playwright is None:
         sys.exit("Esta orden necesita el navegador (Playwright). Sin él solo funcionan estado, get y snap con CIVORIA_SESSION, y tg.")
     with sync_playwright() as p:
-        if a.cmd == "cmd" and (sesion := config().get("CIVORIA_SESSION")):
-            # Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta
-            # órdenes enviadas desde su web, así que se abre una página ligera suya (sin el mapa 3D).
+        if a.cmd in ("cmd", "panel", "pulsa") and (sesion := config().get("CIVORIA_SESSION")):
+            # Servidor: un Chromium sin ventana solo mientras dura la orden. El juego solo acepta órdenes
+            # enviadas desde su web: para cmd basta una página ligera suya; los paneles necesitan el juego entero.
             browser = p.chromium.launch(executable_path=navegador())
             try:
-                ctx = browser.new_context()
+                global SIN_VENTANA
+                SIN_VENTANA = True
+                ctx = browser.new_context(viewport={"width": 390, "height": 700})
                 ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
                                   "secure": True, "httpOnly": True, "sameSite": "Lax"}])
-                ctx.new_page().goto("https://civoria.es/normas")
-                return cmd_cmd(ctx, a)
+                if a.cmd != "cmd":
+                    ctx.add_init_script(FRENO_3D)
+                page = ctx.new_page()
+                page.goto("https://civoria.es/normas" if a.cmd == "cmd" else JUGAR)
+                if a.cmd != "cmd":  # pantalla de bienvenida: el botón dice «Levantando el pueblo…» hasta que se puede entrar
+                    page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
+                    page.locator("button.lobby-enter").evaluate("e => e.click()")
+                    page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
+                return globals()[f"cmd_{a.cmd}"](ctx, a)
             finally:
                 browser.close()
         browser = conecta(p, lanzar=a.cmd in ("login", "open"))

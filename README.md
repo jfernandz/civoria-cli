@@ -44,6 +44,8 @@ Con el snapshot hecho, pregunta lo que quieras: Claude lo lee de ahí. La ventan
 | `snap` | Pide las rutas principales de la API y las guarda en un único JSON; refresca `yo.json` |
 | `estado` | Resumen de una pantalla: popularidad, agenda, intención de voto por grupo, previsión de investidura y últimos eventos |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
+| `panel PESTAÑA [SUBPESTAÑA]` | Abre un panel (`panel Política Pleno`) y saca su texto. Solo pulsa pestañas, así que no puede gastar nada |
+| `pulsa JSON` | Abre un panel y pulsa los botones indicados, para lo que no tiene orden conocida: `{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}` |
 | `ui` | Lista el texto de los botones visibles |
 | `text` | Todo el texto de la pantalla actual: cuentas atrás, avisos y explicaciones que no vienen en la API |
 | `click TEXTO [--en FILA]` | Pulsa el botón cuyo texto es, o empieza por, `TEXTO`. Si hay varios iguales, `--en` elige el de la fila que contiene `FILA`: `./civ.py click Reunirme --en Mayores` |
@@ -113,9 +115,16 @@ bot:  Frente de alcaldes: Plantarte con los alcaldes
       Hecho. Día 1143 · popularidad 47.1 · agenda 8 · caja 187386 €
 ```
 
-El juego solo acepta órdenes enviadas desde su propia web, así que para cada una el servidor abre un Chromium sin ventana durante un par de segundos y lo cierra. Las consultas no abren navegador.
+El juego solo acepta órdenes enviadas desde su propia web, así que para cada una el servidor abre un Chromium sin ventana durante unos segundos y lo cierra. Las consultas normales no abren navegador.
 
-El agente compone las órdenes a partir de [COMANDOS.md](COMANDOS.md), que no está verificado: revisa la propuesta antes de decir que sí. En particular, los textos de las opciones de una decisión no vienen en los datos de la partida, así que el agente no puede saber qué significa cada número de opción.
+El agente compone las órdenes a partir de [COMANDOS.md](COMANDOS.md), que no está verificado del todo: revisa la propuesta antes de decir que sí.
+
+Lo que no viene en los datos de la partida (qué dice cada opción, cuánto cuesta, cuánto falta) lo lee el agente con `panel`, que abre el juego entero en ese Chromium sin ventana; tarda bastante más. Y si lo que pides no tiene orden conocida, propone pulsar los botones del panel (`pulsa`), con la misma confirmación:
+
+```
+bot:  Propuesta: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}
+      Responde /cv si para enviarla. Gasta de verdad y no se puede deshacer.
+```
 
 ### Despliegue
 
@@ -184,6 +193,7 @@ No es una API oficial: puede cambiar sin aviso. Si `snap` falla con un HTTP 404,
 
 ## Límites
 
+- **Pestañas:** `panel` y `pulsa` localizan las pestañas por las clases `nav.cmdbar` y `.sheet__tabs` de la web; si el juego las cambia, hay que actualizarlas en `civ.py`.
 - **Mapa 3D:** es un `canvas`; colocar edificios pinchando en el terreno no está soportado.
 - **Puerto fijo:** 9222. Si ya tienes otro Chromium en depuración, cambia `PUERTO` en `civ.py`.
 - **Sin refresco automático:** cada consulta con datos nuevos pide un `snap` nuevo.
