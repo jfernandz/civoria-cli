@@ -99,7 +99,7 @@ assert atiende("notas", None, 1)[0] == "1. soy liberal\n2. prioriza la industria
 assert atiende("olvida 9", None, 1)[0].startswith("Di qué nota") and atiende("olvida 1", None, 1)[0] == "Olvidado: soy liberal"
 c = bot.contexto(2100)
 assert "- prioriza la industria" in c and "Usuario: quiero industria\nTú: Entendido." in c and "NOTA" not in c
-assert "Conversación reciente" not in bot.contexto(2000 + 3601)   # pasada una hora ya no se arrastra
+assert "Conversación reciente" not in bot.contexto(2000 + 12 * 3600 + 1)   # pasado medio día ya no se arrastra
 bot.responde = lambda p: "NOTA: a\nPropongo.\nORDEN: {\"type\": \"x\"}"   # nota y orden a la vez
 r, pend = atiende("haz x", None, 3000)
 assert pend[0] == '{"type": "x"}' and "Anotado: a" in r and "Propuesta:" in r

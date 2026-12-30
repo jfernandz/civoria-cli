@@ -95,7 +95,7 @@ def anota(texto):
 
 
 def contexto(ahora):
-    """Lo que el agente no recordaría: las notas guardadas y los intercambios de la última hora."""
+    """Lo que el agente no recordaría: las notas guardadas y los intercambios del último medio día."""
     c = "".join(f"- {n}\n" for n in notas())
     c = c and "Notas guardadas sobre el usuario y sus planes (tenlas en cuenta):\n" + c + "\n"
     alertas = AQUI / "alertas.jsonl"  # lo que `civ.py vigila` ha avisado por el otro bot
