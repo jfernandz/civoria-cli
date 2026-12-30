@@ -43,21 +43,21 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `open` | Abre la ventana en `/jugar`, o reutiliza la que haya, sin esperar |
 | `cookie` | Imprime `CIVORIA_SESSION=...`, tu sesión, para usarla en otra máquina |
 | **Leer** | |
-| `vigila` | Lee la partida una vez y avisa por Telegram (bot de avisos) de lo nuevo: decisiones, iniciativas del pleno, respuestas pendientes y prensa del pueblo. En el servidor la lanza un temporizador cada 30 min; `CIVORIA_AVISOS` regula el detalle: 0 nada; 1 lo que pide actuar y la prensa de portada; 2 además prensa secundaria y encuesta; 3 todo |
 | `estado` | Resumen de una pantalla: popularidad, agenda, intención de voto, previsión de investidura y últimos eventos |
 | `snap` | Guarda las rutas principales de la API en `snapshots/<fecha>.json`; refresca `yo.json` |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
-| `panel PESTAÑA [SUBPESTAÑA]` | Abre un panel (`panel Política Pleno`) y saca su texto: opciones, costes y esperas que no vienen en la API. Solo pulsa pestañas, así que no puede gastar nada. Varios de una vez: `panel Hoy / Pueblo Cuentas`. También entra en tres pantallas interiores: `Diputación`, `Prensa` y `Carrera` |
+| `panel PESTAÑA [SUBPESTAÑA]` | Abre un panel (`panel Política Pleno`) y saca su texto: opciones, costes y esperas que no vienen en la API. Acaba con los botones y las opciones elegibles de la pantalla. Solo navega, así que no puede gastar nada. Varios de una vez: `panel Hoy / Pueblo Cuentas`. Además de las pestañas, entra en `Diputación`, `Prensa` y `Carrera` |
 | `decision` | Enseña las decisiones pendientes con sus opciones numeradas, sin elegir ninguna |
+| `explora JSON` | Para lo que no se conoce: los mismos pasos que `pulsa`, pero con todos los envíos al servidor cortados mientras dura. Pulsa lo que sea para ver adónde lleva, abre diálogos y lee formularios sin poder cambiar nada, y avisa si un botón intentó actuar |
 | **Actuar** (gasta de verdad y casi nunca se puede deshacer) | |
 | `cmd JSON` | Envía una orden al juego: decidir, cambiar el IBI, empezar una obra… Lista en [COMANDOS.md](COMANDOS.md). Dice qué ha cambiado |
-| `explora JSON` | Como `pulsa`, pero con todos los envíos al servidor cortados mientras dura: pulsa lo que sea para ver adónde lleva, abre diálogos y lee formularios sin poder cambiar nada. Avisa si un botón intentó actuar |
-| `pulsa JSON` | Para lo que no tiene orden conocida: abre un panel y pulsa botones. `{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}`; `en` elige entre botones repetidos por un texto de su fila; en formularios, `{"elige": "Polideportivo"}` marca esa opción de un desplegable o casilla |
+| `pulsa JSON` | Para lo que no tiene orden conocida: abre un panel y pulsa botones. `{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}`. Cada paso pulsa un botón (`texto`; con `en`, un texto de su fila, si se repite) o elige una opción de un desplegable o casilla (`elige`) |
 | **Explorar** (sobre la pantalla que haya en la ventana) | |
 | `ui`, `text`, `shot [FICHERO]` | Botones visibles, todo el texto, o una captura |
 | `click TEXTO [--en FILA]` | Pulsa un botón de la pantalla actual |
 | `sniff` | Graba en `snapshots/<fecha>.jsonl` lo que el juego envía y recibe mientras juegas; Ctrl-C para parar. Sirve para descubrir rutas y órdenes nuevas |
 | **Avisos** | |
+| `vigila` | Lee la partida y su prensa una vez y manda a Telegram lo nuevo. Ver [Avisos de la partida](#avisos-de-la-partida) |
 | `probadas` | Marca en `COMANDOS.md` las órdenes que el juego ha aceptado (`verificadas.jsonl`, y lo que llegue por stdin, p. ej. el del servidor) |
 | `tg [TEXTO]` | Te manda a Telegram `TEXTO`, o lo que le llegue por stdin. No necesita la ventana |
 
@@ -77,26 +77,34 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 ./civ.py tg < plan.txt
 ```
 
+### Avisos de la partida
+
+`./civ.py vigila` lee la partida y la prensa del pueblo, compara con la pasada anterior y te manda lo nuevo. En el servidor lo lanza un temporizador cada 30 minutos; es la única lectura periódica que hace el proyecto. `CIVORIA_AVISOS` regula cuánto recibes:
+
+| Nivel | Qué avisa |
+|---|---|
+| `0` | Nada |
+| `1` (por defecto) | Lo que pide actuar (decisión nueva, iniciativa en el pleno, respuesta pendiente, ayuda, ley de arriba, moción de censura) y la prensa de portada |
+| `2` | Además, prensa secundaria y cambios en tu intención de voto |
+| `3` | Todo evento y toda noticia |
+
 ## Bot de Telegram: `/civoria` y `/cv`
 
 `bot.py` escucha los mensajes de tu bot y, cuando escribes `/cv <pregunta>` (o `/civoria <pregunta>`), se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta.
 
-- **Dos bots, si quieres.** Con `CIVORIA_BOT_TOKEN` (un segundo bot de @BotFather; ábrelo y pulsa Iniciar) el juego va por ese y `TELEGRAM_BOT_TOKEN` queda solo para avisos (`tg`). En el chat del bot de juego no hace falta escribir `/cv` delante. Sin esa variable, todo va por el mismo bot.
-- Solo atiende al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Al arrancar descarta los mensajes pendientes.
-- Puede proponer varias órdenes seguidas (hasta 6) para confirmarlas de una vez; se envían en orden y se para en la primera que falle.
-- La propuesta pendiente y la conversación reciente sobreviven a un reinicio del bot.
-- Puedes mandarle una captura de pantalla, con o sin texto: el agente la mira y se borra al contestar.
-- Los mensajes llevan un formato mínimo (negrita, código y la propuesta en bloque copiable); si Telegram lo rechaza, salen en texto plano.
-- El chat del juego (texto libre de otros jugadores) no se le pasa al agente.
-- El agente solo puede leer: `estado`, `snap`, `get`, `panel`, `decision` y `explora` (pulsar con los envíos cortados), y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
-- El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
-- Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
+- **Dos bots, si quieres.** Con `CIVORIA_BOT_TOKEN` (un segundo bot de @BotFather; ábrelo y pulsa Iniciar) el juego va por ese y `TELEGRAM_BOT_TOKEN` queda solo para avisos (`tg` y `vigila`). En el chat del bot de juego no hace falta escribir `/cv` delante. Sin esa variable, todo va por el mismo bot. El agente recibe los avisos de las últimas 24 horas, así que puedes preguntarle por ellos.
+- **A quién atiende.** Solo al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
+- **Qué puede hacer el agente.** Leer: `estado`, `snap`, `get`, `panel`, `decision` y `explora`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red. El chat del juego (texto libre de otros jugadores) no se le pasa.
+- **Capturas.** Puedes mandarle una captura de pantalla, con o sin texto: el agente la mira y se borra al contestar.
+- **Formato.** Los mensajes llevan negrita, código y la propuesta en un bloque copiable; si Telegram lo rechaza, salen en texto plano.
+- **Reinicios.** La propuesta pendiente y la conversación reciente sobreviven a un reinicio, y los mensajes que llegaron mientras tanto se atienden después.
+- **Modelo.** El que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 
 **Lo que sabe del juego.** El bot le da al agente en cada pregunta [JUEGO.md](JUEGO.md), las reglas ya averiguadas, para que no tenga que abrir el juego a buscarlas. Una respuesta que necesite leer paneles puede tardar varios minutos (el límite son 15); mientras, verás «escribiendo…».
 
 **Memoria.** El agente arranca de cero en cada pregunta, así que el bot le da dos cosas: los intercambios de la última hora (hasta cinco) y las notas de `notas.md`, que no caducan. Las notas se añaden con `/cv recuerda <texto>` o las propone el propio agente cuando le cuentas algo duradero (tu orientación, tus planes); en ambos casos las escribe el programa y te lo dice. `/cv notas` las lista y `/cv olvida N` borra una. `notas.md` es privado (no va a git) y `deploy.sh` trae al equipo la copia del servidor, para que un agente local trabaje con lo mismo.
 
-Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden, el bot te la enseña tal cual y la envía él mismo solo si pulsas el botón «Enviar» que acompaña a la propuesta, en los 30 minutos siguientes. Lo que escribas, aunque sea «sí», es conversación y nunca envía nada. Cualquier otro mensaje descarta la propuesta.
+Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden (o varias seguidas, hasta 6), el bot te la enseña tal cual y la envía él mismo solo si pulsas el botón «Enviar» que acompaña a la propuesta, en los 30 minutos siguientes. Si son varias, se envían en orden y se para en la primera que falle. Lo que escribas, aunque sea «sí», es conversación y nunca envía nada. Cualquier otro mensaje descarta la propuesta.
 
 ```
 tú:   /cv baja el IBI un nivel
@@ -112,13 +120,13 @@ bot:  Hecho.
       Nivel de IBI: 1 → 0 (-1)
 ```
 
-Si lo que pides no tiene orden conocida en [COMANDOS.md](COMANDOS.md), el agente lee el panel y propone pulsar sus botones, con la misma confirmación:
+Si lo que pides no tiene orden conocida en [COMANDOS.md](COMANDOS.md), el agente lee el panel y propone pulsar sus botones o elegir en sus formularios, con la misma confirmación:
 
 ```
 bot:  Propuesta: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}
 ```
 
-Revisa siempre la propuesta antes de decir que sí: la mayoría de las órdenes están sin probar.
+Revisa siempre la propuesta antes de pulsar «Enviar»: la mayoría de las órdenes están sin probar.
 
 ### Despliegue
 
@@ -147,7 +155,7 @@ Después:
 
 Pon `CIVORIA_AGENT=codex` en tu `.env` (y, si quieres, `CIVORIA_CODEX_MODEL`). En el servidor tienes que instalar Codex e iniciar sesión tú como usuario `civoria` (`codex login --device-auth`); `deploy.sh` solo avisa si falta. Probado en local, no en un servidor.
 
-Con Codex **el agente tiene más libertad**. A Claude Code se le puede limitar a una lista de órdenes de solo lectura; a Codex no: sus reglas (`.rules`) solo prohíben órdenes concretas, se esquivan llamando a `civ.py` de otra forma y, en la prueba hecha con Codex 0.180, ni siquiera bloquearon la orden prohibida. Puede leer `.env` y ejecutar `civ.py cmd`, `pulsa` o `tg` por su cuenta, así que el `/cv si` deja de ser una garantía y pasa a depender de que obedezca sus instrucciones.
+Con Codex **el agente tiene más libertad**. A Claude Code se le puede limitar a una lista de órdenes de solo lectura; a Codex no: sus reglas (`.rules`) solo prohíben órdenes concretas, se esquivan llamando a `civ.py` de otra forma y, en la prueba hecha con Codex 0.180, ni siquiera bloquearon la orden prohibida. Puede leer `.env` y ejecutar `civ.py cmd`, `pulsa` o `tg` por su cuenta, así que el botón «Enviar» deja de ser una garantía y pasa a depender de que obedezca sus instrucciones.
 
 ## Rutas conocidas de la API
 
@@ -160,8 +168,9 @@ Todas son `GET` y devuelven JSON. Las marcadas con ✓ entran en `snap`.
 | ✓ `/api/nation`, `/api/nation/me` | Gobierno nacional, crisis, leyes; tu papel en él |
 | ✓ `/api/elections` | Próximas elecciones, resultados y carrera |
 | ✓ `/api/season` | Pase de temporada: XP, retos, racha |
-| ✓ `/api/facts?town=<slug>` | Hechos recientes del pueblo y nombres de las listas |
+| ✓ `/api/facts?town=<slug>` | La prensa del pueblo: hechos recientes, con su importancia, y nombres de las listas |
 | ✓ `/api/chat?unread=1` | Mensajes sin leer |
+| `/api/diputacion` | La Diputación: grupos, solicitudes de la semana y ayudas concedidas |
 | `/api/world/neighbours?slugs=a,b,c` | Pueblos vecinos con jugador |
 | `/api/parties/board?latest=1` | Último aviso del tablón del partido |
 | `/api/loteria/mio` | Tu décimo del sorteo |
@@ -172,21 +181,27 @@ No es una API oficial: puede cambiar sin aviso.
 ## Cómo funciona
 
 - **Con ventana:** `login` y `open` lanzan el navegador como navegador normal, con perfil propio en `profile/` y el puerto de depuración 9222 abierto; el usuario, la contraseña y el captcha los tecleas tú. El resto de órdenes se conectan a esa ventana (Playwright `connect_over_cdp`) y piden los datos desde dentro de la página, sin sacar tu sesión del navegador.
-- **Sin ventana:** con `CIVORIA_SESSION` en el entorno o en `.env`, `estado`, `get` y `snap` leen por HTTP solo con la biblioteca estándar de Python. El juego no acepta órdenes que no salgan de su web, así que `cmd`, `panel`, `decision` y `pulsa` abren un Chromium sin ventana: unos segundos para `cmd` (una página ligera) y cerca de un minuto para los demás (el juego entero). Para no repetir esa espera, tras `panel` o `decision` se queda abierto y se reutiliza hasta pasar 5 minutos sin uso; una orden (`cmd`, `pulsa`) lo cierra, porque lo que tenía en pantalla deja de valer. El texto de cada panel leído se guarda (`.paneles.json`) y se devuelve sin abrir nada mientras la partida no cambie y no pasen 10 minutos; tras cada orden, el bot relee en segundo plano los paneles habituales para que la pregunta siguiente los encuentre hechos; si preguntas antes de que acabe, recibe los anteriores con el aviso de que son de antes de esa orden.
+- **Sin ventana** (servidor, [`sinventana.py`](sinventana.py)): con `CIVORIA_SESSION` en el entorno o en `.env`, `estado`, `get`, `snap` y `vigila` leen por HTTP solo con la biblioteca estándar de Python. El juego no acepta órdenes que no salgan de su web, así que lo demás abre un Chromium sin ventana: unos segundos para `cmd` (una página ligera) y cerca de un minuto para `panel`, `decision`, `explora` y `pulsa` (el juego entero).
+- **Navegador en caliente:** para no repetir esa espera, tras leer se queda abierto, congelado para que no gaste, y se reutiliza hasta pasar 5 minutos sin uso. Una orden (`cmd`, `pulsa`) lo cierra, porque lo que tenía en pantalla deja de valer.
+- **Caché de paneles:** el texto de cada panel leído se guarda y se devuelve sin abrir nada mientras la partida no cambie y no pasen 10 minutos. Tras cada orden, el bot relee en segundo plano los paneles habituales; si preguntas antes de que acabe, el agente recibe los anteriores con el aviso de que son de antes de esa orden.
+- **Explorar:** `explora` intercepta las peticiones del navegador y corta todo lo que no sea leer (y cualquier cosa que toque la sesión), así que un clic no puede llegar a cambiar la partida.
 - **Pulsar:** tiene que coincidir exactamente un botón, y se vuelve a comprobar su texto justo antes de pulsar. Si hay varios iguales no se pulsa ninguno: hay que elegir por su fila.
 
 ## Privacidad
 
-- `profile/` contiene tu sesión iniciada, `snapshots/` los datos de tu cuenta y `yo.json` tu personaje. Están en `.gitignore`: no los subas ni los compartas.
+- `profile/` contiene tu sesión iniciada, `snapshots/` los datos de tu cuenta y `yo.json` tu personaje. También son tuyos `notas.md`, `alertas.jsonl` y los ficheros de trabajo que empiezan por punto (conversación reciente del bot, paneles leídos). Todo está en `.gitignore`: no lo subas ni lo compartas.
 - `.env` lleva el token de tu bot (con él cualquiera puede enviar mensajes como tu bot) y, en el servidor, `CIVORIA_SESSION`: quien la tenga puede actuar como tú en el juego. `deploy.sh` lo deja legible solo por el usuario `civoria`.
 - `sniff` no guarda lo que se envía a rutas `/auth/` (ahí va la contraseña).
 - Mientras la ventana está abierta, cualquier programa de tu equipo puede manejarla por el puerto 9222. Ciérrala cuando no la uses.
 - Con el bot, tus preguntas, tus notas y los datos de tu partida pasan por Telegram y por Claude (o Codex).
+- Con el bot, quien entre en tu cuenta de Telegram puede confirmar órdenes y jugar por ti: es el punto más débil, protégela con verificación en dos pasos. Quien tenga el token del bot puede leer lo que le escribes, aunque no hacer que actúe; se revoca en @BotFather.
 
 ## Límites
 
 - **Pestañas:** `panel` y `pulsa` las localizan por las clases `nav.cmdbar` y `.sheet__tabs` de la web; si el juego las cambia, hay que actualizarlas en `civ.py`.
 - **Mapa 3D:** colocar edificios pinchando en el terreno no está soportado.
+- **Decisiones:** pulsar el botón de una opción no la cierra; se resuelven con la orden `resolve-decision`.
+- **Lentitud en el servidor:** en una Raspberry Pi 4, la primera lectura de paneles ronda el minuto y una exploración a ciegas con `explora` puede llevar varios.
 - **Puerto fijo:** 9222. Si ya tienes otro Chromium en depuración, cambia `PUERTO` en `civ.py`.
 - **Windows y macOS:** sin probar. El servidor del bot solo está pensado para Debian con systemd.
 

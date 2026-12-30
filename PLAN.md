@@ -9,32 +9,15 @@ Hecho: `civ.py vigila` cada 30 min por el bot de avisos, y el bot de juego ve lo
 - Prensa de la provincia y de España (hoy solo la del pueblo) y titulares de tipos de noticia aún no vistos.
 - Avisar de plazos que vencen pronto (decisión, pleno, respuestas en Vecinos).
 
-## Bot más ágil al explorar
+## Bot más ágil
 
-**Problema.** La primera lectura de panel abre el juego entero en el servidor (casi un minuto; las siguientes, segundos mientras el navegador siga abierto) y el bot va de una orden en una.
-
-Ideas, de más a menos efecto:
-
+- **Medir dónde se va el tiempo.** Una pregunta en frío tardó 275 s y explorar el Pase con `explora`, 587 s (Pi 4). Falta saber cuánto es el modelo, cuánto el navegador y si el agente explora de más.
 - **Botones para elegir.** Las opciones de una decisión como botones bajo el mensaje (confirmar ya va con botones).
 - **Respuesta por partes.** Mandar primero lo que ya sabe por la API y completar después con lo que lea en los paneles.
 
 ## Seguridad
 
-**Cómo está hoy.**
-
-- **Quién puede hablarle.** Cualquiera puede encontrar el bot en Telegram y escribirle, pero `bot.py` solo atiende los mensajes cuyo chat es `TELEGRAM_CHAT_ID` y descarta el resto sin responder. Ese identificador lo pone Telegram, no el remitente: no se puede falsear escribiendo al bot.
-- **Qué puede hacer el agente.** Con Claude, solo leer (`estado`, `snap`, `get`, `panel`, `decision`, y `explora`, que pulsa con los envíos al servidor cortados y ficheros que no sean `.env` ni `profile/`). Actuar lo hace el programa y solo tras confirmación. Con Codex esa garantía no existe (ver README).
-- **Texto de otros jugadores.** El chat del juego no llega al agente del bot (se omite). Nombres, partidos y lemas sí llegan: hacen falta para saber quién es quién. Podrían intentar manipular sus consejos o colar una nota; no pueden hacer que se envíe una orden, y toda nota se te enseña al guardarla.
-- **Secretos.** En la Pi: la sesión del juego y los tokens de Telegram en `.env` (solo legible por el usuario `civoria`) y la credencial de Claude en `/etc/default/civoria-bot.env` (solo root). Nada de eso está ni ha estado en git.
-
-**Riesgos reales.**
-
-- **Tu cuenta de Telegram.** Quien entre en ella puede preguntar, confirmar órdenes y jugar por ti. Es el punto más débil: protégela con verificación en dos pasos.
-- **El token del bot de juego.** Quien lo tenga puede leer lo que escribes al bot y contestarte haciéndose pasar por él, aunque no puede hacer que `bot.py` actúe.
-- **Acceso a la Pi.** Quien sea root allí, o el usuario `civoria`, tiene tu sesión del juego y tu credencial de Claude.
-- **Datos fuera.** Preguntas, notas y datos de la partida pasan por Telegram y por Anthropic (u OpenAI con Codex).
-
-**Mejoras posibles.**
+Cómo está hoy: en el README (Bot de Telegram y Privacidad). Mejoras posibles:
 
 - Comprobar también quién envía (`from.id`), no solo el chat, por si el bot acaba en un grupo.
 - Impedir en @BotFather que añadan el bot a grupos (`/setjoingroups`) y poner «no oficial» en su descripción.
@@ -45,7 +28,8 @@ Ideas, de más a menos efecto:
 
 ## Otras cosas apuntadas
 
-- Probar el clic real de `pulsa` tras confirmar, y averiguar por qué pulsar una opción de decisión no la cierra.
+- Probar un `pulsa` real que envíe un formulario (la solicitud de la Diputación) y `explora` contra un botón de acción real.
+- Averiguar por qué pulsar una opción de decisión no la cierra.
 - Extraer del código de la web el catálogo de decisiones (opciones y efectos) para no tener que abrir el juego.
 - Marcar automáticamente en `COMANDOS.md` las órdenes del servidor (`verificadas.jsonl` de la Pi) al desplegar.
 - Codex en el servidor: instalarlo y probarlo.

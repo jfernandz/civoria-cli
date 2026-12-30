@@ -129,15 +129,16 @@ del os.environ["CIVORIA_SIN_CHAT"]
 
 # Caché de paneles: vale mientras la partida no cambie y no pasen 10 minutos; si falta un panel, no vale.
 import argparse
-civ.CACHE = pathlib.Path(tempfile.mkdtemp()) / "p.json"
-civ.a_cache({"hoy": "texto de hoy"}, "h1", 1000)
-pide = lambda *r: argparse.Namespace(ruta=list(r))
+import sinventana as sv
+sv.CACHE = pathlib.Path(tempfile.mkdtemp()) / "p.json"
+sv.a_cache({"hoy": "texto de hoy"}, "h1", 1000)
+claves = lambda *r: [" ".join(x).lower() for x in civ.rutas_de(argparse.Namespace(ruta=list(r)))]
 with contextlib.redirect_stdout(io.StringIO()) as salida:
-    assert civ.de_cache(pide("Hoy"), "h1", 1100) and "texto de hoy" in salida.getvalue()
-    assert not civ.de_cache(pide("Hoy"), "h2", 1100) and not civ.de_cache(pide("Hoy"), "h1", 1000 + civ.FRESCO + 1)
-    assert not civ.de_cache(pide("Hoy", "/", "Construir"), "h1", 1100)
-    assert civ.de_cache(pide("Hoy"), "h2", 1100, viejos=True) and "ANTES del último cambio" in salida.getvalue()
-    assert not civ.de_cache(pide("Hoy"), "h2", 1000 + civ.FRESCO + 1, viejos=True)
+    assert sv.de_cache(claves("Hoy"), "h1", 1100) and "texto de hoy" in salida.getvalue()
+    assert not sv.de_cache(claves("Hoy"), "h2", 1100) and not sv.de_cache(claves("Hoy"), "h1", 1000 + sv.FRESCO + 1)
+    assert not sv.de_cache(claves("Hoy", "/", "Construir"), "h1", 1100)
+    assert sv.de_cache(claves("Hoy"), "h2", 1100, viejos=True) and "ANTES del último cambio" in salida.getvalue()
+    assert not sv.de_cache(claves("Hoy"), "h2", 1000 + sv.FRESCO + 1, viejos=True)
 
 # Explorar: solo pasa lo que lee; cualquier envío y lo que toque la sesión se corta.
 pet = lambda metodo, url: argparse.Namespace(method=metodo, url=url)

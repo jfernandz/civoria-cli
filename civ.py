@@ -29,7 +29,8 @@
 Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
 pulsa usan la ventana del juego si está abierta; si no, un Chromium sin ventana mientras dura la orden.
 """
-import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import sinventana as sv
 try:
     import fcntl
 except ImportError:  # Windows
@@ -56,8 +57,6 @@ FILAS = f"""idxs => {{ const all = [...document.querySelectorAll('{SEL}')];
     while (n.parentElement && !otros.some(o => n.parentElement.contains(o))) n = n.parentElement;
     return (n.innerText || '').trim().replace(/\\s+/g, ' '); }}); }}"""
 # Sin tarjeta gráfica, dibujar el mapa 3D lo bloquea todo: se le deja un fotograma cada 3 s y los paneles van fluidos.
-FRENO_3D = """(() => { const raf = window.requestAnimationFrame.bind(window); let ultimo = 0;
-  window.requestAnimationFrame = cb => raf(ts => { if (ts - ultimo > 3000) { ultimo = ts; cb(ts); } else window.requestAnimationFrame(cb); }); })()"""
 FETCH = """async ([p, d]) => { const r = await fetch(p, d ? {method: 'POST', headers: {'content-type': 'application/json'},
   body: JSON.stringify(d), credentials: 'same-origin'} : {credentials: 'same-origin'}); return [r.status, await r.text()] }"""
 
@@ -259,7 +258,7 @@ def cmd_click(ctx, a):
 
 
 def pulsa(el):
-    # Desde la página, no con el ratón: sin ventana el clic de ratón espera fotogramas que no llegan (FRENO_3D).
+    # Desde la página, no con el ratón: sin ventana el clic de ratón espera fotogramas que no llegan (sinventana.FRENO_3D).
     el.evaluate("e => e.click()")
 
 
@@ -340,42 +339,12 @@ def cmd_panel(ctx, a):
     return leidos
 
 
-CACHE = AQUI / ".paneles.json"  # texto de los paneles leídos sin ventana, mientras la partida no cambie
-FRESCO = 600  # segundos: las esperas («en 4 h 12 min») envejecen aunque no pase nada
-
-
 def huella():
     """Lo que cambia cuando en la partida pasa algo: si sigue igual, un panel ya leído sigue valiendo."""
     g = api(None, "/api/game")
     s, c = g["state"], g["council"]
     return json.dumps([s["seq"], s["budget"], g["world"]["agenda"]["points"], s["decision"], len(s["queue"]), s["taxLevel"],
                        s["policies"], len(s["projects"]), [d.get("answer") for d in c["docket"]]], sort_keys=True, default=str)
-
-
-def de_cache(a, h, ahora, viejos=False):
-    """Imprime los paneles pedidos si todos están leídos con esta misma partida; si falta alguno, no imprime nada.
-    Con `viejos` (hay una relectura en marcha) valen también los de antes del último cambio, avisándolo."""
-    try:
-        cache = json.loads(CACHE.read_text())
-    except (OSError, ValueError):
-        return False
-    claves = [" ".join(r).lower() for r in rutas_de(a)]
-    if not all(k in cache and (viejos or cache[k]["huella"] == h) and ahora - cache[k]["t"] < FRESCO for k in claves):
-        return False
-    for k in claves:
-        nota = "la partida no ha cambiado" if cache[k]["huella"] == h else \
-            "OJO: es de ANTES del último cambio en la partida (p. ej. la última orden); lo que ese cambio tocó no sale aquí, fíate del estado y de la conversación"
-        print(f"\n=== {k} (leído hace {int(ahora - cache[k]['t'])} s; {nota}) ===\n{cache[k]['texto']}")
-    return True
-
-
-def a_cache(leidos, h, ahora):
-    try:
-        cache = json.loads(CACHE.read_text())
-    except (OSError, ValueError):
-        cache = {}
-    cache = cache | {k: {"huella": h, "t": ahora, "texto": t} for k, t in leidos.items()}
-    CACHE.write_text(json.dumps(cache, ensure_ascii=False))
 
 
 def cmd_decision(ctx, a):
@@ -481,7 +450,7 @@ def cmd_explora(ctx, a):
         print(f"\nOJO: algún botón de estos intentó cambiar la partida y se cortó ({', '.join(sorted(set(cortados)))}). "
               "No ha cambiado nada, y lo que la pantalla diga después de pulsarlo no es real. Ese paso es una acción: para hacerla, proponla como ORDEN.")
         # la pantalla se ha quedado con un cambio que no existe: fuera
-        enfria() if CALIENTE.exists() else page.reload()
+        sv.enfria() if sv.CALIENTE.exists() else page.reload()
 
 
 def cmd_pulsa(ctx, a):
@@ -657,102 +626,31 @@ def cmd_tg(a):
     print("Enviado a Telegram")
 
 
-CALIENTE = AQUI / ".caliente"  # pid del Chromium sin ventana que se deja abierto entre lecturas
-TIBIO = 300  # segundos sin uso tras los que se cierra
-# Proceso suelto que lo cierra cuando lleva TIBIO segundos sin uso (cada lectura toca el fichero).
-PORTERO = """import os, shutil, signal, sys, time
-m, pid, d, tibio = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
-mio = lambda: os.path.exists(m) and open(m).read() == pid
-while mio() and time.time() - os.path.getmtime(m) < tibio:
-    time.sleep(5)
-try:
-    os.killpg(int(pid), signal.SIGKILL)
-except OSError:
-    pass
-time.sleep(3)  # que termine de cerrarse antes de borrar su perfil
-shutil.rmtree(d, ignore_errors=True)
-mio() and os.remove(m)
-"""
-
-
-def senal(s):
-    """Manda una señal a todos los procesos del navegador en caliente (lanzado en su propio grupo)."""
-    try:
-        os.killpg(int(CALIENTE.read_text()), s)
-    except (OSError, ValueError):
-        pass
-
-
-def enfria():
-    """Cierra el navegador en caliente: tras una orden, lo que tiene en pantalla ya no vale."""
-    if CALIENTE.exists():
-        senal(signal.SIGKILL)  # SIGTERM no llega a un proceso congelado; el perfil es temporal
-        CALIENTE.unlink(missing_ok=True)
-
-
-def con_sesion(ctx, sesion):
-    ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
-                      "secure": True, "httpOnly": True, "sameSite": "Lax"}])
-
-
 def caliente(p, sesion, a):
-    """Servidor, para leer paneles: el juego entero tarda cerca de un minuto en abrirse, así que el Chromium
-    sin ventana se deja abierto y se reutiliza mientras se siga usando; PORTERO lo cierra a los TIBIO segundos.
-    Entre lecturas queda congelado (SIGSTOP): el mapa 3D por software ocupa todos los núcleos aunque nadie lo mire."""
-    url = f"http://127.0.0.1:{PUERTO + 1}"
+    """Servidor, para leer y pulsar en paneles: el Chromium sin ventana que sinventana deja abierto entre lecturas."""
     h = huella() if a.cmd == "panel" else None
-    senal(signal.SIGCONT)
-    try:
-        browser = p.chromium.connect_over_cdp(url)
-        os.utime(CALIENTE)
-    except (Error, OSError):
-        enfria()
-        perfil = tempfile.mkdtemp(prefix="civoria-")
-        proc = subprocess.Popen([navegador(), "--headless=new", f"--remote-debugging-port={PUERTO + 1}", f"--user-data-dir={perfil}",
-                                 "--no-first-run",
-                                 "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "about:blank"],  # 3D por software: sin él no carga
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        CALIENTE.write_text(str(proc.pid))
-        subprocess.Popen([sys.executable, "-c", PORTERO, str(CALIENTE), str(proc.pid), perfil, str(TIBIO)],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        for _ in range(80):
-            try:
-                browser = p.chromium.connect_over_cdp(url)
-                break
-            except Error:
-                time.sleep(0.25)
-        else:
-            sys.exit("No pude arrancar Chromium sin ventana")
-        ctx = browser.contexts[0]
-        con_sesion(ctx, sesion)
-        ctx.add_init_script(FRENO_3D)
-        page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.set_viewport_size({"width": 390, "height": 700})  # pequeño: menos mapa que pintar
-        page.goto(JUGAR)
-        entra(page)
+    browser = sv.abre(p, navegador(), PUERTO + 1, sesion, lambda page: (page.goto(JUGAR), entra(page)))
     try:
         r = globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
     except BaseException:
-        enfria()  # si algo falla, que la siguiente empiece limpia
+        sv.enfria()  # si algo falla, que la siguiente empiece limpia
         raise
     if h:
-        a_cache(r, h, time.time())
-    if a.cmd == "pulsa" or not CALIENTE.exists():
-        enfria()
+        sv.a_cache(r, h, time.time())
+    if a.cmd == "pulsa":
+        sv.enfria()  # tras una orden, lo que tiene en pantalla ya no vale
     else:
-        os.utime(CALIENTE)
-        browser.close()  # solo desconecta
-        senal(signal.SIGSTOP)
+        sv.reposa(browser)
 
 
 def sin_ventana(p, sesion, a):
     """Servidor, para cmd: el juego solo acepta órdenes enviadas desde su web, y basta una página ligera suya
     en un Chromium sin ventana que dura lo que la orden."""
-    enfria()
+    sv.enfria()
     browser = p.chromium.launch(executable_path=navegador())
     try:
         ctx = browser.new_context(viewport={"width": 390, "height": 700})
-        con_sesion(ctx, sesion)
+        sv.con_sesion(ctx, sesion)
         ctx.new_page().goto("https://civoria.es/normas")
         globals()[f"cmd_{a.cmd}"](ctx, a)
     finally:
@@ -791,14 +689,15 @@ def main():
         if a.cmd == "cmd":
             return sin_ventana(p, sesion, a)
         # shortcut: fcntl no existe en Windows; si algún día el modo sin ventana corre allí, cambia el cerrojo
+        claves = [" ".join(r).lower() for r in rutas_de(a)] if a.cmd == "panel" else []
         with open(AQUI / ".caliente.lock", "w") as cerrojo:
             try:
                 fcntl.flock(cerrojo, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:  # hay otra lectura en marcha: mejor paneles de hace un momento que esperar un minuto
-                if a.cmd == "panel" and de_cache(a, huella(), time.time(), viejos=True):
+                if a.cmd == "panel" and sv.de_cache(claves, huella(), time.time(), viejos=True):
                     return
                 fcntl.flock(cerrojo, fcntl.LOCK_EX)  # el navegador en caliente es uno: las lecturas, de una en una
-            if a.cmd == "panel" and de_cache(a, huella(), time.time()):
+            if a.cmd == "panel" and sv.de_cache(claves, huella(), time.time()):
                 return
             caliente(p, sesion, a)
 
