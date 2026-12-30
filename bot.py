@@ -52,6 +52,12 @@ AVISO = ("Te escriben por Telegram: responde corto y en español. Formato: solo 
          "Solo puedes ejecutar, tal cual y sin `cd`, tuberías, redirecciones ni varias órdenes juntas: `python3 civ.py estado`, "
          "`snap`, `get RUTA`, `panel ...` y `decision`. Los ficheros (COMANDOS.md, yo.json) se leen con Read, no con `cat`. "
          f"Si necesitas paneles, pide estos de una vez, que suelen estar ya leídos: `python3 civ.py panel {PANELES}`.\n"
+         "Cada panel acaba con sus botones y lo que se puede elegir. En un formulario, los pasos de `pulsa` pueden ser "
+         '`{"elige": "Polideportivo"}` (opción de un desplegable o casilla) además de `{"texto": "botón"}`. '
+         "Si lo que necesitas leer está en una pantalla a la que `panel` no llega y se entra con un botón que SOLO abre "
+         '(nunca uno que acepte, compre o envíe), propón añadirla: `ORDEN: {"puerta": "nombre", "panel": ["Más"], "boton": "Mapa"}`. '
+         "Explícale que, si confirma, ese botón se pulsará sin preguntar cada vez que leas esa pantalla; después ya podrás "
+         "leerla con `panel nombre`.\n"
          "Las decisiones pendientes se leen con `python3 civ.py decision` (no elige nada) y se resuelven con "
          "`resolve-decision`, con `option` igual al número que esa orden muestra. No las resuelvas pulsando botones.\n"
          "Si lo pedido no tiene orden en COMANDOS.md o no conoces sus valores, lee el panel y propón pulsar sus "
@@ -139,7 +145,7 @@ def separa(respuesta):
     texto = "\n".join(lineas[:n]).rstrip()
     try:
         ordenes = [json.loads(l[6:]) for l in lineas[n:]]
-        assert len(ordenes) <= 6 and all(isinstance(o, dict) and (isinstance(o.get("type"), str) or "pulsa" in o) for o in ordenes)
+        assert len(ordenes) <= 6 and all(isinstance(o, dict) and (isinstance(o.get("type"), str) or "pulsa" in o or "puerta" in o) for o in ordenes)
     except (ValueError, AssertionError):  # una mala las descarta todas: no se envía media propuesta
         return texto + "\n\n(El agente propuso una orden mal formada y la he descartado.)", None
     return texto, "\n".join(json.dumps(o, ensure_ascii=False) for o in ordenes)
@@ -147,7 +153,8 @@ def separa(respuesta):
 
 def ejecuta(orden):
     # Lo envía el programa, no el agente: nada pasa sin tu «sí».
-    r = subprocess.run([sys.executable, "civ.py", "pulsa" if "pulsa" in json.loads(orden) else "cmd", orden], cwd=AQUI, capture_output=True, text=True, timeout=120)
+    o = json.loads(orden)
+    r = subprocess.run([sys.executable, "civ.py", "pulsa" if "pulsa" in o else "puerta" if "puerta" in o else "cmd", orden], cwd=AQUI, capture_output=True, text=True, timeout=180)
     return (r.stdout + r.stderr).strip() or f"Sin respuesta (código {r.returncode})"
 
 
@@ -200,7 +207,7 @@ def pulsado(dato, pendiente, ahora):
     ordenes, hechas = pendiente[0].split("\n"), []
     for o in ordenes:  # en orden, y se para en la primera que el juego no acepte
         hechas.append(ejecuta(o))
-        if not hechas[-1].startswith(("Hecho.", "Pulsado")):
+        if not hechas[-1].startswith(("Hecho.", "Pulsado", "Elegido", "Añadida")):
             break
     r = "\n\n".join(hechas) if len(ordenes) == 1 else "\n\n".join(f"{i}. {o}\n{h}" for i, (o, h) in enumerate(zip(ordenes, hechas), 1))
     if len(hechas) < len(ordenes):

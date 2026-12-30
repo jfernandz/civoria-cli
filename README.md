@@ -51,7 +51,8 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `decision` | Enseña las decisiones pendientes con sus opciones numeradas, sin elegir ninguna |
 | **Actuar** (gasta de verdad y casi nunca se puede deshacer) | |
 | `cmd JSON` | Envía una orden al juego: decidir, cambiar el IBI, empezar una obra… Lista en [COMANDOS.md](COMANDOS.md). Dice qué ha cambiado |
-| `pulsa JSON` | Para lo que no tiene orden conocida: abre un panel y pulsa botones. `{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}`; `en` elige entre botones repetidos por un texto de su fila |
+| `puerta JSON` | Apunta una pantalla interior nueva para `panel`: `{"puerta": "mapa", "panel": ["Más"], "boton": "Mapa"}`. Ese botón se pulsará sin preguntar al leerla, así que solo vale para botones que abren |
+| `pulsa JSON` | Para lo que no tiene orden conocida: abre un panel y pulsa botones. `{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}`; `en` elige entre botones repetidos por un texto de su fila; en formularios, `{"elige": "Polideportivo"}` marca esa opción de un desplegable o casilla |
 | **Explorar** (sobre la pantalla que haya en la ventana) | |
 | `ui`, `text`, `shot [FICHERO]` | Botones visibles, todo el texto, o una captura |
 | `click TEXTO [--en FILA]` | Pulsa un botón de la pantalla actual |

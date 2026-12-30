@@ -265,6 +265,28 @@ def pulsa(el):
 # Pantallas que no son pestañas: se entra por un botón que solo abre. Lista cerrada, para que `panel` nunca pulse
 # un botón que haga algo. El tablón del partido no está: es texto libre de otros jugadores.
 PUERTAS = {"diputación": (["Política", "Pleno"], "Entrar en la sala"), "prensa": (["Más"], "Prensa"), "carrera": (["Más"], "Carrera")}
+MAS_PUERTAS = AQUI / "puertas.json"  # las que se añaden con `civ.py puerta`, cada una aprobada por el usuario
+
+
+def puertas():
+    try:
+        return PUERTAS | {k: tuple(v) for k, v in json.loads(MAS_PUERTAS.read_text()).items()}
+    except (OSError, ValueError):
+        return PUERTAS
+
+
+def cmd_puerta(a):
+    """Apunta una pantalla nueva para `panel`: a cuál se entra y con qué botón. Ese botón se pulsará sin preguntar."""
+    try:
+        o = json.loads(a.json)
+        nombre, ruta, boton = o["puerta"].lower().strip(), o["panel"], o["boton"].strip()
+        assert nombre and not set(nombre) & set(" /") and boton and isinstance(ruta, list) and 1 <= len(ruta) <= 2 and all(isinstance(r, str) for r in ruta)
+        assert nombre not in PUERTAS and nombre not in ("hoy", "pueblo", "construir", "política", "más")
+    except (ValueError, KeyError, TypeError, AttributeError, AssertionError):
+        sys.exit('Formato: {"puerta": "mapa", "panel": ["Más"], "boton": "Mapa"} (nombre de una palabra, que no sea una pestaña)')
+    propias = {k: v for k, v in puertas().items() if k not in PUERTAS} | {nombre: (ruta, boton)}
+    MAS_PUERTAS.write_text(json.dumps(propias, ensure_ascii=False, indent=1) + "\n")
+    print(f"Añadida la pantalla «{nombre}»: se entra por «{boton}» desde {' '.join(ruta)}. Ya se lee con `panel {nombre}`.")
 
 
 def ir(page, ruta):
@@ -275,9 +297,10 @@ def ir(page, ruta):
             break
         pulsa(atras.first)
         page.wait_for_timeout(600)
-    puerta = [k for k in PUERTAS if len(ruta) == 1 and k.startswith(ruta[0].lower().replace("diputacion", "diputación"))]
+    todas = puertas()
+    puerta = [k for k in todas if len(ruta) == 1 and k.startswith(ruta[0].lower().replace("diputacion", "diputación"))]
     if puerta:
-        ruta, boton = PUERTAS[puerta[0]]
+        ruta, boton = todas[puerta[0]]
         ir(page, ruta)
         entrada = page.locator("button", has_text=re.compile(rf"^\s*{boton}"))
         if entrada.count() != 1:
@@ -295,7 +318,7 @@ def ir(page, ruta):
         nombres = [" ".join(t.split()) for t in botones.all_inner_texts()]
         hits = [i for i, t in enumerate(nombres) if t.lower().startswith(nombre.lower())]
         if len(hits) != 1:
-            sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}. Además: {', '.join(PUERTAS)}")
+            sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}. Además: {', '.join(puertas())}")
         if "is-on" in (botones.nth(hits[0]).get_attribute("class") or ""):
             continue  # ya abierta: volver a pulsarla la cerraría
         pulsa(botones.nth(hits[0]))
@@ -315,7 +338,14 @@ def cmd_panel(ctx, a):
     for r in rutas_de(a):
         ir(pagina(ctx), r)
         print(f"\n=== {' '.join(r)} ===")
-        leidos[" ".join(r).lower()] = cmd_text(ctx, a)
+        texto = cmd_text(ctx, a)
+        # Para proponer un `pulsa` o una pantalla nueva hace falta saber qué es botón y qué se puede elegir.
+        extra = "Botones: " + " | ".join(t[:60] for _, t in pagina(ctx).evaluate(BOTONES))
+        elegibles = pagina(ctx).evaluate(ELEGIBLES, "")[1]
+        if elegibles:
+            extra += "\nSe puede elegir (desplegables y casillas): " + elegibles
+        print(extra)
+        leidos[" ".join(r).lower()] = texto + "\n" + extra
     return leidos
 
 
@@ -384,19 +414,44 @@ def cmd_decision(ctx, a):
     pulsa(page.locator("button.decision__later").first)
 
 
+# Opciones de desplegables y casillas visibles cuyo texto empieza por t: [[tipo, índice, valor, texto]...] y su lista.
+ELEGIBLES = """t => { t = t.toLowerCase(); const limpio = s => (s || '').trim().replace(/\\s+/g, ' '), hits = [];
+  [...document.querySelectorAll('select')].forEach((s, i) => s.checkVisibility() && [...s.options].forEach(o =>
+    limpio(o.text).toLowerCase().startsWith(t) && hits.push(['select', i, o.value, limpio(o.text)])));
+  [...document.querySelectorAll('input[type=radio],input[type=checkbox]')].forEach((r, i) => { const l = r.closest('label') || r.parentElement;
+    l.checkVisibility() && limpio(l.innerText).toLowerCase().startsWith(t) && hits.push(['casilla', i, '', limpio(l.innerText)]); });
+  return [hits, hits.map(h => h[3].slice(0, 60)).join(' | ')]; }"""
+
+
+def elige(page, texto):
+    hits, lista = page.evaluate(ELEGIBLES, texto)
+    if len(hits) != 1:
+        sys.exit(f"{len(hits)} opciones empiezan por «{texto}»" + (f": {lista}" if hits else ". Las que hay: " + page.evaluate(ELEGIBLES, "")[1]))
+    tipo, i, valor, etiqueta = hits[0]
+    if tipo == "select":
+        page.locator("select").nth(i).select_option(valor)
+    else:
+        pulsa(page.locator("input[type=radio],input[type=checkbox]").nth(i))
+    print(f"Elegido: {etiqueta}")
+
+
 def cmd_pulsa(ctx, a):
-    """Para lo que no tiene orden conocida: abre un panel y pulsa botones, como harías tú."""
+    """Para lo que no tiene orden conocida: abre un panel y pulsa botones o elige en formularios, como harías tú."""
     try:
         o = json.loads(a.json)
         ruta, pasos = o["panel"], o["pulsa"]
-        assert isinstance(ruta, list) and 1 <= len(ruta) <= 2 and pasos and all(isinstance(p["texto"], str) for p in pasos)
-    except (ValueError, KeyError, TypeError, AssertionError):
-        sys.exit('Formato: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}')
+        assert isinstance(ruta, list) and 1 <= len(ruta) <= 2 and pasos and all(isinstance(p.get("texto", p.get("elige")), str) for p in pasos)
+    except (ValueError, KeyError, TypeError, AttributeError, AssertionError):
+        sys.exit('Formato: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}; '
+                 'en un formulario, {"elige": "Polideportivo"} elige esa opción de un desplegable o casilla')
     page = pagina(ctx)
     antes = api(page, "/api/game")
     ir(page, ruta)
     for p in pasos:
-        cmd_click(ctx, argparse.Namespace(texto=p["texto"], en=p.get("en")))
+        if "elige" in p:
+            elige(page, p["elige"])
+        else:
+            cmd_click(ctx, argparse.Namespace(texto=p["texto"], en=p.get("en")))
         page.wait_for_timeout(1500)
     print("\n".join(cambios(antes, api(page, "/api/game"))) or "No ha cambiado ningún indicador principal.")
     print("Botones ahora en pantalla: " + " | ".join(t for _, t in page.evaluate(BOTONES))[:600])
@@ -678,9 +733,10 @@ def main():
     sub.add_parser("cmd").add_argument("orden", help="orden del juego en JSON")
     sub.add_parser("panel").add_argument("ruta", nargs="+", help="pestaña y, si la hay, subpestaña")
     sub.add_parser("pulsa").add_argument("json", help="panel y botones que pulsar, en JSON")
+    sub.add_parser("puerta").add_argument("json", help="pantalla nueva para panel, en JSON")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
-    if a.cmd in ("tg", "probadas"):  # no necesitan la ventana del juego
+    if a.cmd in ("tg", "probadas", "puerta"):  # no necesitan la ventana del juego
         return globals()[f"cmd_{a.cmd}"](a)
     if a.cmd in ("estado", "get", "snap", "vigila") and config().get("CIVORIA_SESSION"):
         return globals()[f"cmd_{a.cmd}"](None, a)
