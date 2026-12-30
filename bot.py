@@ -19,7 +19,7 @@ from civ import AQUI, config, telegram
 # Lo único que el agente puede hacer: leer la partida (panel solo navega por pestañas). Nada de pulsar, tg, red ni shell libre.
 PERMISOS = {"permissions": {
     "allow": ["Bash(python3 civ.py estado)", "Bash(python3 civ.py snap)", "Bash(python3 civ.py get *)",
-              "Bash(python3 civ.py panel *)", "Bash(python3 civ.py decision)", "Read", "Grep"],
+              "Bash(python3 civ.py panel *)", "Bash(python3 civ.py decision)", "Bash(python3 civ.py explora *)", "Read", "Grep"],
     "deny": ["Read(./.env)", "Read(./profile/**)"],
 }}
 # dontAsk: lo que no esté permitido se deniega sin esperar a nadie. --tools quita del todo editar, web y subagentes.
@@ -50,14 +50,15 @@ AVISO = ("Te escriben por Telegram: responde corto y en español. Formato: solo 
          "de un minuto y las siguientes, segundos: úsalo si hace falta y pide varios paneles de una vez, separados por `/` "
          "(`panel Hoy / Pueblo Cuentas / Construir`).\n"
          "Solo puedes ejecutar, tal cual y sin `cd`, tuberías, redirecciones ni varias órdenes juntas: `python3 civ.py estado`, "
-         "`snap`, `get RUTA`, `panel ...` y `decision`. Los ficheros (COMANDOS.md, yo.json) se leen con Read, no con `cat`. "
+         "`snap`, `get RUTA`, `panel ...`, `decision` y `explora JSON`. Los ficheros (COMANDOS.md, yo.json) se leen con Read, no con `cat`. "
          f"Si necesitas paneles, pide estos de una vez, que suelen estar ya leídos: `python3 civ.py panel {PANELES}`.\n"
          "Cada panel acaba con sus botones y lo que se puede elegir. En un formulario, los pasos de `pulsa` pueden ser "
          '`{"elige": "Polideportivo"}` (opción de un desplegable o casilla) además de `{"texto": "botón"}`. '
-         "Si lo que necesitas leer está en una pantalla a la que `panel` no llega y se entra con un botón que SOLO abre "
-         '(nunca uno que acepte, compre o envíe), propón añadirla: `ORDEN: {"puerta": "nombre", "panel": ["Más"], "boton": "Mapa"}`. '
-         "Explícale que, si confirma, ese botón se pulsará sin preguntar cada vez que leas esa pantalla; después ya podrás "
-         "leerla con `panel nombre`.\n"
+         "Para explorar lo que no conozcas tienes `python3 civ.py explora '{\"panel\": [\"Más\"], \"pulsa\": [{\"texto\": \"Mapa\"}]}'`: "
+         "mismos pasos que un `pulsa`, pero con los envíos al servidor cortados, así que no puede cambiar nada y no necesita "
+         "confirmación. Úsalo para ver adónde lleva un botón, abrir un diálogo o leer un formulario antes de aconsejar; "
+         "devuelve la pantalla final con sus botones y opciones. Si avisa de un envío cortado, ese botón era una acción: "
+         "no te fíes de lo que mostró después y, si hay que hacerla, proponla como ORDEN.\n"
          "Las decisiones pendientes se leen con `python3 civ.py decision` (no elige nada) y se resuelven con "
          "`resolve-decision`, con `option` igual al número que esa orden muestra. No las resuelvas pulsando botones.\n"
          "Si lo pedido no tiene orden en COMANDOS.md o no conoces sus valores, lee el panel y propón pulsar sus "

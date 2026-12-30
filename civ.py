@@ -11,6 +11,7 @@
   ./civ.py estado          resumen corto: popularidad, agenda, encuesta, investidura, últimos eventos
   ./civ.py get RUTA...     pide rutas de la API con tu sesión, p. ej. /api/game
   ./civ.py panel PESTAÑA [SUBPESTAÑA] [/ OTRA ...]  abre paneles (solo pulsa pestañas) y saca su texto
+  ./civ.py explora JSON    como pulsa, pero con los envíos al servidor cortados: para ver adónde lleva un botón
   ./civ.py decision        lee las decisiones pendientes y sus opciones, sin elegir
   ./civ.py pulsa JSON      abre un panel y pulsa botones (gasta de verdad): ver README
   ./civ.py ui              lista los botones visibles
@@ -291,6 +292,10 @@ def cmd_puerta(a):
 
 def ir(page, ruta):
     """Abre un panel pulsando solo en la barra de pestañas y en las subpestañas: navegar no puede gastar nada."""
+    if page.locator("button.lobby-enter").count():  # pantalla de bienvenida (ventana recién abierta o recargada)
+        page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
+        pulsa(page.locator("button.lobby-enter"))
+        page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
     atras = page.locator("button", has_text=re.compile(r"^\s*‹"))  # una pantalla interior abierta tapa las pestañas
     for _ in range(3):
         if not atras.count():
@@ -435,24 +440,75 @@ def elige(page, texto):
     print(f"Elegido: {etiqueta}")
 
 
-def cmd_pulsa(ctx, a):
-    """Para lo que no tiene orden conocida: abre un panel y pulsa botones o elige en formularios, como harías tú."""
+def pasos_de(texto, vacio=False):
     try:
-        o = json.loads(a.json)
-        ruta, pasos = o["panel"], o["pulsa"]
-        assert isinstance(ruta, list) and 1 <= len(ruta) <= 2 and pasos and all(isinstance(p.get("texto", p.get("elige")), str) for p in pasos)
+        o = json.loads(texto)
+        ruta, pasos = o["panel"], o.get("pulsa", []) if vacio else o["pulsa"]
+        assert isinstance(ruta, list) and 1 <= len(ruta) <= 2 and (pasos or vacio) and all(isinstance(p.get("texto", p.get("elige")), str) for p in pasos)
     except (ValueError, KeyError, TypeError, AttributeError, AssertionError):
         sys.exit('Formato: {"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}; '
                  'en un formulario, {"elige": "Polideportivo"} elige esa opción de un desplegable o casilla')
-    page = pagina(ctx)
-    antes = api(page, "/api/game")
-    ir(page, ruta)
+    return ruta, pasos
+
+
+def da_pasos(ctx, page, pasos):
     for p in pasos:
         if "elige" in p:
             elige(page, p["elige"])
         else:
             cmd_click(ctx, argparse.Namespace(texto=p["texto"], en=p.get("en")))
         page.wait_for_timeout(1500)
+
+
+def corta(peticion):
+    """¿Hay que cortar esta petición mientras se explora? Todo lo que no sea leer, y lo que toque la sesión."""
+    ruta = urlparse(peticion.url).path.lower()
+    return peticion.method not in ("GET", "HEAD", "OPTIONS") or "/auth" in ruta or "logout" in ruta
+
+
+def solo_lectura(ctx, cortados):
+    """Corta en todas las pestañas del navegador lo que `corta` diga y lo apunta. Se quita con ctx.unroute_all()."""
+    def filtro(route):
+        if corta(route.request):
+            cortados.append(f"{route.request.method} {urlparse(route.request.url).path}")
+            route.abort()
+        else:
+            route.continue_()
+    ctx.route("**/*", filtro)
+    ctx.route_web_socket("**/*", lambda ws: ws.close())  # hoy el juego no los usa; si un día los usa, tampoco pasan
+
+
+def cmd_explora(ctx, a):
+    """Como pulsa, pero sin poder cambiar nada: mientras dura se cortan todos los envíos al servidor, así que se
+    puede pulsar cualquier botón para ver adónde lleva, abrir diálogos y leer formularios."""
+    ruta, pasos = pasos_de(a.json, vacio=True)
+    cortados = []
+    solo_lectura(ctx, cortados)
+    page = pagina(ctx)
+    try:
+        ir(page, ruta)
+        da_pasos(ctx, page, pasos)
+        cmd_text(ctx, a)
+        print("Botones: " + " | ".join(t[:60] for _, t in page.evaluate(BOTONES)))
+        elegibles = page.evaluate(ELEGIBLES, "")[1]
+        if elegibles:
+            print("Se puede elegir (desplegables y casillas): " + elegibles)
+    finally:
+        ctx.unroute_all()
+    if cortados:
+        print(f"\nOJO: algún botón de estos intentó cambiar la partida y se cortó ({', '.join(sorted(set(cortados)))}). "
+              "No ha cambiado nada, y lo que la pantalla diga después de pulsarlo no es real. Ese paso es una acción: para hacerla, proponla como ORDEN.")
+        # la pantalla se ha quedado con un cambio que no existe: fuera
+        enfria() if CALIENTE.exists() else page.reload()
+
+
+def cmd_pulsa(ctx, a):
+    """Para lo que no tiene orden conocida: abre un panel y pulsa botones o elige en formularios, como harías tú."""
+    ruta, pasos = pasos_de(a.json)
+    page = pagina(ctx)
+    antes = api(page, "/api/game")
+    ir(page, ruta)
+    da_pasos(ctx, page, pasos)
     print("\n".join(cambios(antes, api(page, "/api/game"))) or "No ha cambiado ningún indicador principal.")
     print("Botones ahora en pantalla: " + " | ".join(t for _, t in page.evaluate(BOTONES))[:600])
 
@@ -697,7 +753,7 @@ def caliente(p, sesion, a):
         raise
     if h:
         a_cache(r, h, time.time())
-    if a.cmd == "pulsa":
+    if a.cmd == "pulsa" or not CALIENTE.exists():
         enfria()
     else:
         os.utime(CALIENTE)
@@ -733,6 +789,7 @@ def main():
     sub.add_parser("cmd").add_argument("orden", help="orden del juego en JSON")
     sub.add_parser("panel").add_argument("ruta", nargs="+", help="pestaña y, si la hay, subpestaña")
     sub.add_parser("pulsa").add_argument("json", help="panel y botones que pulsar, en JSON")
+    sub.add_parser("explora").add_argument("json", help="como pulsa, con los envíos al servidor cortados")
     sub.add_parser("puerta").add_argument("json", help="pantalla nueva para panel, en JSON")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
@@ -747,7 +804,7 @@ def main():
         if browser:  # si ya tienes el juego abierto, se usa esa ventana
             return globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
         sesion = config().get("CIVORIA_SESSION")
-        if not sesion or a.cmd not in ("cmd", "panel", "pulsa", "decision"):
+        if not sesion or a.cmd not in ("cmd", "panel", "pulsa", "decision", "explora"):
             sys.exit("No hay ventana abierta: ejecuta ./civ.py login")
         if a.cmd == "cmd":
             return sin_ventana(p, sesion, a)

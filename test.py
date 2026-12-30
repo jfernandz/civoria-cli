@@ -151,6 +151,11 @@ for mala in ('{"puerta": "hoy", "panel": ["Más"], "boton": "x"}', '{"puerta": "
     except SystemExit:
         pass
 
+# Explorar: solo pasa lo que lee; cualquier envío y lo que toque la sesión se corta.
+pet = lambda metodo, url: argparse.Namespace(method=metodo, url=url)
+assert not civ.corta(pet("GET", "https://civoria.es/api/game")) and civ.corta(pet("POST", "https://civoria.es/api/game/command"))
+assert civ.corta(pet("GET", "https://civoria.es/api/auth/logout")) and civ.corta(pet("DELETE", "https://otro.sitio/x"))
+
 # Vigilancia: la primera pasada no avisa; después, solo lo nuevo y según el nivel.
 import civ
 ev = lambda n, kind, m: {"id": f"e{n}", "kind": kind, "message": m}

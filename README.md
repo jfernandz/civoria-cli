@@ -51,6 +51,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `decision` | Enseña las decisiones pendientes con sus opciones numeradas, sin elegir ninguna |
 | **Actuar** (gasta de verdad y casi nunca se puede deshacer) | |
 | `cmd JSON` | Envía una orden al juego: decidir, cambiar el IBI, empezar una obra… Lista en [COMANDOS.md](COMANDOS.md). Dice qué ha cambiado |
+| `explora JSON` | Como `pulsa`, pero con todos los envíos al servidor cortados mientras dura: pulsa lo que sea para ver adónde lleva, abre diálogos y lee formularios sin poder cambiar nada. Avisa si un botón intentó actuar |
 | `puerta JSON` | Apunta una pantalla interior nueva para `panel`: `{"puerta": "mapa", "panel": ["Más"], "boton": "Mapa"}`. Ese botón se pulsará sin preguntar al leerla, así que solo vale para botones que abren |
 | `pulsa JSON` | Para lo que no tiene orden conocida: abre un panel y pulsa botones. `{"panel": ["Política", "Pleno"], "pulsa": [{"texto": "Aceptar", "en": "Polideportivo"}]}`; `en` elige entre botones repetidos por un texto de su fila; en formularios, `{"elige": "Polideportivo"}` marca esa opción de un desplegable o casilla |
 | **Explorar** (sobre la pantalla que haya en la ventana) | |
@@ -88,7 +89,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 - Puedes mandarle una captura de pantalla, con o sin texto: el agente la mira y se borra al contestar.
 - Los mensajes llevan un formato mínimo (negrita, código y la propuesta en bloque copiable); si Telegram lo rechaza, salen en texto plano.
 - El chat del juego (texto libre de otros jugadores) no se le pasa al agente.
-- El agente solo puede leer: `estado`, `snap`, `get`, `panel` y `decision`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
+- El agente solo puede leer: `estado`, `snap`, `get`, `panel`, `decision` y `explora` (pulsar con los envíos cortados), y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red.
 - El modelo es el que Claude Code use por defecto. Para elegir otro, pon `CIVORIA_CLAUDE_MODEL=opus` (o `sonnet`, `haiku`, o un identificador completo) en tu `.env` y despliega con `--env`.
 - Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 
