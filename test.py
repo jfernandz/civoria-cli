@@ -136,6 +136,8 @@ with contextlib.redirect_stdout(io.StringIO()) as salida:
     assert civ.de_cache(pide("Hoy"), "h1", 1100) and "texto de hoy" in salida.getvalue()
     assert not civ.de_cache(pide("Hoy"), "h2", 1100) and not civ.de_cache(pide("Hoy"), "h1", 1000 + civ.FRESCO + 1)
     assert not civ.de_cache(pide("Hoy", "/", "Construir"), "h1", 1100)
+    assert civ.de_cache(pide("Hoy"), "h2", 1100, viejos=True) and "ANTES del último cambio" in salida.getvalue()
+    assert not civ.de_cache(pide("Hoy"), "h2", 1000 + civ.FRESCO + 1, viejos=True)
 
 # Vigilancia: la primera pasada no avisa; después, solo lo nuevo y según el nivel.
 import civ

@@ -310,17 +310,20 @@ def huella():
                        s["policies"], len(s["projects"]), [d.get("answer") for d in c["docket"]]], sort_keys=True, default=str)
 
 
-def de_cache(a, h, ahora):
-    """Imprime los paneles pedidos si todos están leídos con esta misma partida; si falta alguno, no imprime nada."""
+def de_cache(a, h, ahora, viejos=False):
+    """Imprime los paneles pedidos si todos están leídos con esta misma partida; si falta alguno, no imprime nada.
+    Con `viejos` (hay una relectura en marcha) valen también los de antes del último cambio, avisándolo."""
     try:
         cache = json.loads(CACHE.read_text())
     except (OSError, ValueError):
         return False
     claves = [" ".join(r).lower() for r in rutas_de(a)]
-    if not all(k in cache and cache[k]["huella"] == h and ahora - cache[k]["t"] < FRESCO for k in claves):
+    if not all(k in cache and (viejos or cache[k]["huella"] == h) and ahora - cache[k]["t"] < FRESCO for k in claves):
         return False
     for k in claves:
-        print(f"\n=== {k} (leído hace {int(ahora - cache[k]['t'])} s; la partida no ha cambiado) ===\n{cache[k]['texto']}")
+        nota = "la partida no ha cambiado" if cache[k]["huella"] == h else \
+            "OJO: es de ANTES del último cambio en la partida (p. ej. la última orden); lo que ese cambio tocó no sale aquí, fíate del estado y de la conversación"
+        print(f"\n=== {k} (leído hace {int(ahora - cache[k]['t'])} s; {nota}) ===\n{cache[k]['texto']}")
     return True
 
 
@@ -329,7 +332,7 @@ def a_cache(leidos, h, ahora):
         cache = json.loads(CACHE.read_text())
     except (OSError, ValueError):
         cache = {}
-    cache = {k: v for k, v in cache.items() if v["huella"] == h} | {k: {"huella": h, "t": ahora, "texto": t} for k, t in leidos.items()}
+    cache = cache | {k: {"huella": h, "t": ahora, "texto": t} for k, t in leidos.items()}
     CACHE.write_text(json.dumps(cache, ensure_ascii=False))
 
 
@@ -673,7 +676,12 @@ def main():
             return sin_ventana(p, sesion, a)
         # shortcut: fcntl no existe en Windows; si algún día el modo sin ventana corre allí, cambia el cerrojo
         with open(AQUI / ".caliente.lock", "w") as cerrojo:
-            fcntl.flock(cerrojo, fcntl.LOCK_EX)  # el navegador en caliente es uno: las lecturas, de una en una
+            try:
+                fcntl.flock(cerrojo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:  # hay otra lectura en marcha: mejor paneles de hace un momento que esperar un minuto
+                if a.cmd == "panel" and de_cache(a, huella(), time.time(), viejos=True):
+                    return
+                fcntl.flock(cerrojo, fcntl.LOCK_EX)  # el navegador en caliente es uno: las lecturas, de una en una
             if a.cmd == "panel" and de_cache(a, huella(), time.time()):
                 return
             caliente(p, sesion, a)
