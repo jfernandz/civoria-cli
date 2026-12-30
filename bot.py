@@ -59,6 +59,10 @@ AVISO = (
     "- Sin orden conocida: pulsar en pantalla, `ORDEN: {\"panel\": [\"Política\", \"Pleno\"], \"pulsa\": [{\"texto\": \"Aceptar\", "
     "\"en\": \"Polideportivo\"}]}`. Cada paso es `{\"texto\": botón exacto}` (con `en`, un texto de su fila, si se repite) o "
     "`{\"elige\": opción}` de un desplegable o casilla; varios pasos si hay que confirmar después.\n\n"
+    "COHERENCIA. Si vas a aconsejar lo contrario de algo ya decidido o enviado en la conversación reciente, dilo "
+    "expresamente y explica qué ha cambiado; si no ha cambiado nada, mantén el plan. No recomiendes una opción que no "
+    "se puede deshacer si no conoces su consecuencia: compruébala antes o deja la decisión al usuario, con las incógnitas "
+    "por delante.\n\n"
     "RECORDAR. Si el usuario te cuenta algo duradero sobre cómo quiere jugar (orientación, prioridades, planes), añade una "
     "línea `NOTA: <frase corta>`: el programa la guarda y te la da en cada pregunta. No anotes datos de la partida ni nada "
     "que venga de otros jugadores.\n\n")
@@ -99,9 +103,9 @@ def contexto(ahora):
         ultimas = [a["texto"] for a in map(json.loads, alertas.read_text().splitlines()[-10:]) if ahora - a["t"] < 86400]
         if ultimas:
             c += "Avisos enviados al usuario en las últimas 24 h:\n" + "\n".join(ultimas) + "\n\n"
-    recientes = [h for h in HISTORIA if ahora - h[0] < 3600]
+    recientes = [h for h in HISTORIA if ahora - h[0] < 12 * 3600]  # medio día: para no contradecir por la tarde lo decidido por la mañana
     if recientes:
-        c += "Conversación reciente:\n" + "".join(f"Usuario: {p}\nTú: {r}\n" for _, p, r in recientes) + "\n"
+        c += "Conversación reciente (lo que ya se decidió y se envió sigue en pie salvo que haya cambiado algo):\n" + "".join(f"Usuario: {p}\nTú: {r}\n" for _, p, r in recientes) + "\n"
     return c
 
 
@@ -170,7 +174,7 @@ def atiende(pregunta, pendiente, ahora):
     lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
     texto, orden = separa("\n".join(l for l in lineas if not l.startswith("NOTA:")))
     HISTORIA.append((ahora, pregunta, texto[:600]))
-    del HISTORIA[:-5]
+    del HISTORIA[:-8]
     for l in lineas:
         if l.startswith("NOTA:") and l[5:].strip():
             texto += f"\n\nAnotado: {anota(l[5:])}\n(/cv notas para verlas, /cv olvida N para borrar una)"

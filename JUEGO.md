@@ -37,7 +37,9 @@ Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la 
 
 ## Pleno
 
-- Moción de la oposición: si la aceptas sin poder hacerla, −2 de popularidad (promesa vacía). Si la rechazas, se vota; si sale contra ti, −4, desgaste y obligación de hacerla. (Visto.)
+- Moción de la oposición: si la aceptas y hay dinero en caja en el pleno, se hace y se cobra allí mismo, sin castigo. Si la aceptas sin dinero, −2 de popularidad y 2 de desgaste (promesa vacía) y no se cobra. Si la rechazas (o no contestas), se vota. (Visto.)
+- **Rechazar una moción que vas a perder no ahorra el dinero.** Si sale contra ti: −4, 4 de desgaste y, si hay caja, la obra se hace y se cobra en el mismo pleno. Visto el 30-12: centro de salud rechazado, perdido 5 a 4, y 105.600 € cobrados a las 21:06. Lo único que evita el pago es no tener ese dinero en caja al llegar el pleno (p. ej. haberlo invertido antes en algo que sí quieres); qué pasa entonces con la obligación no se ha visto.
+- El desgaste del pleno resta intención de voto, baja solo (cerca de un 27 % al día) y se pone a cero en las elecciones. (Leído en el panel.)
 - Si la obra ya está hecha o en marcha al llegar el pleno, la moción cuenta como cumplida. (Código.)
 - Pregunta de la oposición: contestar cuesta menos que no contestar cuando las cifras le dan la razón. (Visto: −1 frente a −3.)
 - Comparecer sobre un tema, una vez por semana: +2 si las cifras te acompañan, −1 si no. (Visto.)
