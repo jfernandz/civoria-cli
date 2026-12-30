@@ -47,7 +47,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `estado` | Resumen de una pantalla: popularidad, agenda, intención de voto, previsión de investidura y últimos eventos |
 | `snap` | Guarda las rutas principales de la API en `snapshots/<fecha>.json`; refresca `yo.json` |
 | `get RUTA...` | Pide rutas concretas y las imprime, p. ej. `./civ.py get /api/game` |
-| `panel PESTAÑA [SUBPESTAÑA]` | Abre un panel (`panel Política Pleno`) y saca su texto: opciones, costes y esperas que no vienen en la API. Solo pulsa pestañas, así que no puede gastar nada. Varios de una vez: `panel Hoy / Pueblo Cuentas` |
+| `panel PESTAÑA [SUBPESTAÑA]` | Abre un panel (`panel Política Pleno`) y saca su texto: opciones, costes y esperas que no vienen en la API. Solo pulsa pestañas, así que no puede gastar nada. Varios de una vez: `panel Hoy / Pueblo Cuentas`. También entra en tres pantallas interiores: `Diputación`, `Prensa` y `Carrera` |
 | `decision` | Enseña las decisiones pendientes con sus opciones numeradas, sin elegir ninguna |
 | **Actuar** (gasta de verdad y casi nunca se puede deshacer) | |
 | `cmd JSON` | Envía una orden al juego: decidir, cambiar el IBI, empezar una obra… Lista en [COMANDOS.md](COMANDOS.md). Dice qué ha cambiado |

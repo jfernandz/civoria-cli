@@ -46,7 +46,7 @@ AVISO = ("Te escriben por Telegram: responde corto y en español. Formato: solo 
          "orden o de sus valores, no la propongas: dilo.\n"
          "Las reglas del juego ya averiguadas van más abajo: úsalas antes de ir a buscarlas.\n"
          "Lo que no está en la API (opciones, costes, esperas) se lee con `python3 civ.py panel PESTAÑA [SUBPESTAÑA]` "
-         "(Hoy, Pueblo, Construir, Política, Más; p. ej. `panel Política Pleno`). La primera llamada tarda cerca "
+         "(Hoy, Pueblo, Construir, Política, Más; p. ej. `panel Política Pleno`; y las pantallas `Diputación`, `Prensa` y `Carrera`). La primera llamada tarda cerca "
          "de un minuto y las siguientes, segundos: úsalo si hace falta y pide varios paneles de una vez, separados por `/` "
          "(`panel Hoy / Pueblo Cuentas / Construir`).\n"
          "Solo puedes ejecutar, tal cual y sin `cd`, tuberías, redirecciones ni varias órdenes juntas: `python3 civ.py estado`, "

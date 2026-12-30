@@ -262,8 +262,29 @@ def pulsa(el):
     el.evaluate("e => e.click()")
 
 
+# Pantallas que no son pestañas: se entra por un botón que solo abre. Lista cerrada, para que `panel` nunca pulse
+# un botón que haga algo. El tablón del partido no está: es texto libre de otros jugadores.
+PUERTAS = {"diputación": (["Política", "Pleno"], "Entrar en la sala"), "prensa": (["Más"], "Prensa"), "carrera": (["Más"], "Carrera")}
+
+
 def ir(page, ruta):
     """Abre un panel pulsando solo en la barra de pestañas y en las subpestañas: navegar no puede gastar nada."""
+    atras = page.locator("button", has_text=re.compile(r"^\s*‹"))  # una pantalla interior abierta tapa las pestañas
+    for _ in range(3):
+        if not atras.count():
+            break
+        pulsa(atras.first)
+        page.wait_for_timeout(600)
+    puerta = [k for k in PUERTAS if len(ruta) == 1 and k.startswith(ruta[0].lower().replace("diputacion", "diputación"))]
+    if puerta:
+        ruta, boton = PUERTAS[puerta[0]]
+        ir(page, ruta)
+        entrada = page.locator("button", has_text=re.compile(rf"^\s*{boton}"))
+        if entrada.count() != 1:
+            sys.exit(f"No encuentro el botón «{boton}» para entrar en {puerta[0]}.")
+        pulsa(entrada.first)
+        page.wait_for_timeout(1500)
+        return
     # shortcut: depende de las clases nav.cmdbar y .sheet__tabs de la web; si cambian, actualízalas aquí.
     for nombre, sel in zip(ruta, ("nav.cmdbar", ".sheet__tabs")):
         try:  # la subpestaña tarda un momento en aparecer tras cambiar de pestaña
@@ -274,7 +295,7 @@ def ir(page, ruta):
         nombres = [" ".join(t.split()) for t in botones.all_inner_texts()]
         hits = [i for i, t in enumerate(nombres) if t.lower().startswith(nombre.lower())]
         if len(hits) != 1:
-            sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}")
+            sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}. Además: {', '.join(PUERTAS)}")
         if "is-on" in (botones.nth(hits[0]).get_attribute("class") or ""):
             continue  # ya abierta: volver a pulsarla la cerraría
         pulsa(botones.nth(hits[0]))

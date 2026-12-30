@@ -52,3 +52,11 @@ Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la 
 ## Prensa
 
 - La prensa del pueblo sale de `python3 civ.py get '/api/facts?town=PUEBLO'` (el pueblo en minúsculas, como en `/api/game` → `town`): encuestas, obras, plenos, expedientes, debates, pactos. Cada noticia lleva `weight` de 1 (menor) a 3 (portada). No hace falta abrir el juego. (Visto.)
+
+## Diputación
+
+- Se lee con `civ.py panel Diputación` (la sala) y `civ.py get /api/diputacion` (solicitudes y ayudas concedidas). (Visto.)
+- Calendario semanal: lunes 21:00 presidencia; martes 21:00 se abren las solicitudes; jueves 21:00 pleno; viernes 21:00 resultado. Cada pueblo puede presentar una solicitud por semana. (Visto.)
+- Qué se puede pedir: una obra del plan provincial (la cámara paga el 75 % con un máximo según el tamaño del pueblo; en Purchena, 87.800 €, que es lo que pondría para polideportivo, polígono, zona comercial o planta solar; 43.900 € para un parque), arreglar la carretera de acceso (economía y algo de satisfacción un mandato), bomberos compartidos o recogida de residuos compartida (medio ambiente un mandato). (Visto en el formulario, sin enviarlo.)
+- Pedir una obra **gasta el plan provincial de este año y el del siguiente**. No es seguro que la concedan: deciden los diputados y hay muchas solicitudes. (Visto en el texto de la sala.)
+- La solicitud se presenta en la sala con un desplegable: `pulsa` no sabe manejarlo, así que la presenta el usuario a mano (Política → Pleno → Entrar en la sala). La orden de la API no se conoce aún.
