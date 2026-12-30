@@ -193,7 +193,7 @@ No es una API oficial: puede cambiar sin aviso.
 
 - **«No hay ventana abierta»:** `./civ.py login`.
 - **«La sesión guardada ha caducado»** (cada 30 días): inicia sesión con `./civ.py login` y repite `./deploy.sh servidor --env`.
-- **El bot no contesta:** `ssh servidor journalctl -u civoria-bot -n 30`. Si acabas de redesplegar, repite el mensaje: al reiniciarse se salta los mensajes que llegaron mientras tanto (la propuesta pendiente sí se conserva).
+- **El bot no contesta:** `ssh servidor journalctl -u civoria-bot -n 30`. Un reinicio (un redespliegue) conserva la propuesta pendiente y atiende después los mensajes que llegaron mientras tanto; solo se pierde la respuesta que estuviera preparando en ese momento.
 - **El bot tarda un minuto o más:** ha tenido que leer un panel, y la primera lectura abre el juego entero en el servidor. El navegador se queda abierto 5 minutos sin uso, así que las siguientes tardan segundos. Si lo que buscaba es una regla del juego, anótala en `JUEGO.md` y no volverá a buscarla.
 - **«Orden no válida»:** el juego no ha cambiado nada; la orden o sus valores no son los de [COMANDOS.md](COMANDOS.md). Pídele que lo haga pulsando el botón.
 - **Codex no arranca:** comprueba que `CIVORIA_CODEX_MODEL` sea un modelo suyo y que el usuario `civoria` tenga sesión iniciada.

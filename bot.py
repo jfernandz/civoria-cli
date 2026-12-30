@@ -258,9 +258,16 @@ def main():
     # Bot propio para jugar, si lo hay; si no, se comparte el de avisos (TELEGRAM_BOT_TOKEN), como siempre.
     propio = bool(conf.get("CIVORIA_BOT_TOKEN"))
     token, chat = conf.get("CIVORIA_BOT_TOKEN") or conf["TELEGRAM_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]
-    # Al arrancar se salta lo pendiente: no se contesta a preguntas viejas ni se repite una que hizo caer el bot.
-    viejo = tg(token, "getUpdates", offset=-1)
-    offset = viejo[-1]["update_id"] + 1 if viejo else 0
+    pendiente, offset = None, None
+    try:  # tras un reinicio se sigue donde se estaba: la propuesta pendiente, la conversación y los mensajes sin atender
+        memo = json.loads(MEMO.read_text())
+        pendiente, HISTORIA[:] = memo["pendiente"] and tuple(memo["pendiente"]), [tuple(h) for h in memo["historia"]]
+        offset = memo.get("offset")
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    if offset is None:  # primera vez: no se contesta a lo que hubiera de antes
+        viejo = tg(token, "getUpdates", offset=-1)
+        offset = viejo[-1]["update_id"] + 1 if viejo else 0
     # Que /cv y /civoria salgan al teclear «/», sin borrar los comandos de otros usos del mismo bot.
     menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria")]
     menu += [{"command": "cv", "description": "Civoria: pregunta por tu partida o pide una acción"},
@@ -270,16 +277,14 @@ def main():
         avisos = conf["TELEGRAM_BOT_TOKEN"]
         resto = [c for c in tg(avisos, "getMyCommands") if c["command"] not in ("cv", "civoria")]
         tg(avisos, "setMyCommands", commands=json.dumps(resto)) if resto else tg(avisos, "deleteMyCommands")
-    pendiente = None
-    try:
-        memo = json.loads(MEMO.read_text())
-        pendiente, HISTORIA[:] = memo["pendiente"] and tuple(memo["pendiente"]), [tuple(h) for h in memo["historia"]]
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
+    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset}, ensure_ascii=False))
     while True:
-        MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA}, ensure_ascii=False))
+        guarda()
         for u in tg(token, "getUpdates", offset=offset, timeout=50):
             offset = u["update_id"] + 1
+            guarda()  # antes de atenderlo: un mensaje que tumbe el bot no se repite al reiniciar
+            if time.time() - (u.get("message") or {}).get("date", time.time()) > 600:
+                continue  # demasiado viejo (el bot estuvo parado mucho rato)
             cq = u.get("callback_query")
             if cq:  # botón de una propuesta
                 tg(token, "answerCallbackQuery", callback_query_id=cq["id"])
