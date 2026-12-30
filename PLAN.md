@@ -15,7 +15,6 @@ Hecho: `civ.py vigila` cada 30 min por el bot de avisos, y el bot de juego ve lo
 
 Ideas, de más a menos efecto:
 
-- **Varias órdenes por propuesta.** Que el agente pueda proponer una lista («licencia + agua + recibir a mayores») y se confirme una vez; se envían en orden y se para en la primera que falle.
 - **Botones para elegir.** Las opciones de una decisión como botones bajo el mensaje (confirmar ya va con botones).
 - **Respuesta por partes.** Mandar primero lo que ya sabe por la API y completar después con lo que lea en los paneles.
 

@@ -82,6 +82,8 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 - **Dos bots, si quieres.** Con `CIVORIA_BOT_TOKEN` (un segundo bot de @BotFather; ábrelo y pulsa Iniciar) el juego va por ese y `TELEGRAM_BOT_TOKEN` queda solo para avisos (`tg`). En el chat del bot de juego no hace falta escribir `/cv` delante. Sin esa variable, todo va por el mismo bot.
 - Solo atiende al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Al arrancar descarta los mensajes pendientes.
+- Puede proponer varias órdenes seguidas (hasta 6) para confirmarlas de una vez; se envían en orden y se para en la primera que falle.
+- La propuesta pendiente y la conversación reciente sobreviven a un reinicio del bot.
 - Puedes mandarle una captura de pantalla, con o sin texto: el agente la mira y se borra al contestar.
 - Los mensajes llevan un formato mínimo (negrita, código y la propuesta en bloque copiable); si Telegram lo rechaza, salen en texto plano.
 - El chat del juego (texto libre de otros jugadores) no se le pasa al agente.
@@ -191,7 +193,7 @@ No es una API oficial: puede cambiar sin aviso.
 
 - **«No hay ventana abierta»:** `./civ.py login`.
 - **«La sesión guardada ha caducado»** (cada 30 días): inicia sesión con `./civ.py login` y repite `./deploy.sh servidor --env`.
-- **El bot no contesta:** `ssh servidor journalctl -u civoria-bot -n 30`. Si acabas de redesplegar, repite el mensaje: al reiniciarse descarta lo pendiente, también una propuesta sin confirmar.
+- **El bot no contesta:** `ssh servidor journalctl -u civoria-bot -n 30`. Si acabas de redesplegar, repite el mensaje: al reiniciarse se salta los mensajes que llegaron mientras tanto (la propuesta pendiente sí se conserva).
 - **El bot tarda un minuto o más:** ha tenido que leer un panel, y la primera lectura abre el juego entero en el servidor. El navegador se queda abierto 5 minutos sin uso, así que las siguientes tardan segundos. Si lo que buscaba es una regla del juego, anótala en `JUEGO.md` y no volverá a buscarla.
 - **«Orden no válida»:** el juego no ha cambiado nada; la orden o sus valores no son los de [COMANDOS.md](COMANDOS.md). Pídele que lo haga pulsando el botón.
 - **Codex no arranca:** comprueba que `CIVORIA_CODEX_MODEL` sea un modelo suyo y que el usuario `civoria` tenga sesión iniciada.

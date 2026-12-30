@@ -22,6 +22,9 @@ assert separa("Solo una respuesta") == ("Solo una respuesta", None)
 assert separa("x\nORDEN: no es json")[1] is None
 assert separa("x\nORDEN: [1, 2]")[1] is None
 assert separa("ORDEN: {\"type\": \"a\"}\ny luego más texto")[1] is None   # solo vale al final
+# Varias órdenes: una por línea al final; una mala las descarta todas.
+assert separa('Dos.\nORDEN: {"type": "a"}\nORDEN: {"type": "b"}') == ("Dos.", '{"type": "a"}\n{"type": "b"}')
+assert separa('Dos.\nORDEN: {"type": "a"}\nORDEN: nada')[1] is None
 
 # El agente puede tardar más que un latido: la respuesta llega entera y se avisa mientras tanto.
 import sys
@@ -46,6 +49,11 @@ assert bot.pulsado("si:999", pend, 1005)[0].startswith("Esa propuesta ya no") an
 assert bot.pulsado(f"no:{int(pend[1])}", pend, 1005) == ("Cancelada.", None) and not enviadas
 assert bot.pulsado(sello, pend, 1005) == ("Hecho.", None) and enviadas == ['{"type": "set-tax", "level": 0}']
 assert json.loads(bot.botones(pend))["inline_keyboard"][0][0]["callback_data"] == sello
+# Varias a la vez: se envían en orden y se para en la primera que falla.
+bot.ejecuta = lambda orden: enviadas.append(orden) or ("Orden no válida." if "mala" in orden else "Hecho.")
+r, _ = bot.pulsado("si:5", ('{"type": "a"}\n{"type": "mala"}\n{"type": "c"}', 5), 6)
+assert enviadas[-2:] == ['{"type": "a"}', '{"type": "mala"}'] and "las 1 siguientes no se han enviado" in r
+bot.ejecuta = lambda orden: enviadas.append(orden) or "Hecho."
 
 # Consecuencias de una orden: solo lo que cambia, con su diferencia.
 def partida(agenda, caja, pop, tax):
@@ -153,6 +161,7 @@ assert civ.novedades(g, visto, 1, pr)[0] == ["Prensa: rara"]
 assert civ.novedades(g, visto, 2, pr)[0] == ["Prensa: Debate: gana Aroa", "Prensa: rara"]
 assert civ.novedades(g, visto, 3, pr)[0][-1] == "Prensa: El IBI pasa del nivel 0 al 1" and civ.novedades(g, visto, 3)[1]["prensa"] == "2026-01-01"
 
+bot.MEMO = pathlib.Path(tempfile.mkdtemp()) / "bot.json"
 bot.foto = lambda token, m: "fotos/u.jpg" if m.get("photo") else None  # sin red: como si se hubiera descargado
 bot.telegram = lambda *a, **k: (_ for _ in ()).throw(SystemExit("400"))  # Telegram rechaza el formato: sale en plano
 bot.tg, bot.atiende = tg_falso, lambda p, pend, ahora: (f"eco {p}", None)
