@@ -263,49 +263,30 @@ def pulsa(el):
     el.evaluate("e => e.click()")
 
 
-# Pantallas que no son pestañas: se entra por un botón que solo abre. Lista cerrada, para que `panel` nunca pulse
-# un botón que haga algo. El tablón del partido no está: es texto libre de otros jugadores.
+# Pantallas que no son pestañas, como atajo para `panel`: se entra por un botón que solo abre. Para las demás, `explora`.
 PUERTAS = {"diputación": (["Política", "Pleno"], "Entrar en la sala"), "prensa": (["Más"], "Prensa"), "carrera": (["Más"], "Carrera")}
-MAS_PUERTAS = AQUI / "puertas.json"  # las que se añaden con `civ.py puerta`, cada una aprobada por el usuario
 
 
-def puertas():
-    try:
-        return PUERTAS | {k: tuple(v) for k, v in json.loads(MAS_PUERTAS.read_text()).items()}
-    except (OSError, ValueError):
-        return PUERTAS
-
-
-def cmd_puerta(a):
-    """Apunta una pantalla nueva para `panel`: a cuál se entra y con qué botón. Ese botón se pulsará sin preguntar."""
-    try:
-        o = json.loads(a.json)
-        nombre, ruta, boton = o["puerta"].lower().strip(), o["panel"], o["boton"].strip()
-        assert nombre and not set(nombre) & set(" /") and boton and isinstance(ruta, list) and 1 <= len(ruta) <= 2 and all(isinstance(r, str) for r in ruta)
-        assert nombre not in PUERTAS and nombre not in ("hoy", "pueblo", "construir", "política", "más")
-    except (ValueError, KeyError, TypeError, AttributeError, AssertionError):
-        sys.exit('Formato: {"puerta": "mapa", "panel": ["Más"], "boton": "Mapa"} (nombre de una palabra, que no sea una pestaña)')
-    propias = {k: v for k, v in puertas().items() if k not in PUERTAS} | {nombre: (ruta, boton)}
-    MAS_PUERTAS.write_text(json.dumps(propias, ensure_ascii=False, indent=1) + "\n")
-    print(f"Añadida la pantalla «{nombre}»: se entra por «{boton}» desde {' '.join(ruta)}. Ya se lee con `panel {nombre}`.")
+def entra(page):
+    """Pasa la pantalla de bienvenida: el botón dice «Levantando el pueblo…» hasta que se puede entrar."""
+    page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
+    pulsa(page.locator("button.lobby-enter"))
+    page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
 
 
 def ir(page, ruta):
     """Abre un panel pulsando solo en la barra de pestañas y en las subpestañas: navegar no puede gastar nada."""
-    if page.locator("button.lobby-enter").count():  # pantalla de bienvenida (ventana recién abierta o recargada)
-        page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
-        pulsa(page.locator("button.lobby-enter"))
-        page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
+    if page.locator("button.lobby-enter").count():  # ventana recién abierta o recargada
+        entra(page)
     atras = page.locator("button", has_text=re.compile(r"^\s*‹"))  # una pantalla interior abierta tapa las pestañas
     for _ in range(3):
         if not atras.count():
             break
         pulsa(atras.first)
         page.wait_for_timeout(600)
-    todas = puertas()
-    puerta = [k for k in todas if len(ruta) == 1 and k.startswith(ruta[0].lower().replace("diputacion", "diputación"))]
+    puerta = [k for k in PUERTAS if len(ruta) == 1 and k.startswith(ruta[0].lower().replace("diputacion", "diputación"))]
     if puerta:
-        ruta, boton = todas[puerta[0]]
+        ruta, boton = PUERTAS[puerta[0]]
         ir(page, ruta)
         entrada = page.locator("button", has_text=re.compile(rf"^\s*{boton}"))
         if entrada.count() != 1:
@@ -323,7 +304,7 @@ def ir(page, ruta):
         nombres = [" ".join(t.split()) for t in botones.all_inner_texts()]
         hits = [i for i, t in enumerate(nombres) if t.lower().startswith(nombre.lower())]
         if len(hits) != 1:
-            sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}. Además: {', '.join(puertas())}")
+            sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}. Además: {', '.join(PUERTAS)}")
         if "is-on" in (botones.nth(hits[0]).get_attribute("class") or ""):
             continue  # ya abierta: volver a pulsarla la cerraría
         pulsa(botones.nth(hits[0]))
@@ -338,19 +319,24 @@ def rutas_de(a):
     return rutas
 
 
+def pantalla(ctx):
+    """Imprime y devuelve lo que hay en pantalla: el texto y, para saber qué proponer, sus botones y lo que se puede elegir."""
+    page = pagina(ctx)
+    extra = "Botones: " + " | ".join(t[:60] for _, t in page.evaluate(BOTONES))
+    elegibles = page.evaluate(ELEGIBLES, "")[1]
+    if elegibles:
+        extra += "\nSe puede elegir (desplegables y casillas): " + elegibles
+    texto = cmd_text(ctx, None) + "\n" + extra
+    print(extra)
+    return texto
+
+
 def cmd_panel(ctx, a):
     leidos = {}
     for r in rutas_de(a):
         ir(pagina(ctx), r)
         print(f"\n=== {' '.join(r)} ===")
-        texto = cmd_text(ctx, a)
-        # Para proponer un `pulsa` o una pantalla nueva hace falta saber qué es botón y qué se puede elegir.
-        extra = "Botones: " + " | ".join(t[:60] for _, t in pagina(ctx).evaluate(BOTONES))
-        elegibles = pagina(ctx).evaluate(ELEGIBLES, "")[1]
-        if elegibles:
-            extra += "\nSe puede elegir (desplegables y casillas): " + elegibles
-        print(extra)
-        leidos[" ".join(r).lower()] = texto + "\n" + extra
+        leidos[" ".join(r).lower()] = pantalla(ctx)
     return leidos
 
 
@@ -488,11 +474,7 @@ def cmd_explora(ctx, a):
     try:
         ir(page, ruta)
         da_pasos(ctx, page, pasos)
-        cmd_text(ctx, a)
-        print("Botones: " + " | ".join(t[:60] for _, t in page.evaluate(BOTONES)))
-        elegibles = page.evaluate(ELEGIBLES, "")[1]
-        if elegibles:
-            print("Se puede elegir (desplegables y casillas): " + elegibles)
+        pantalla(ctx)
     finally:
         ctx.unroute_all()
     if cortados:
@@ -708,6 +690,11 @@ def enfria():
         CALIENTE.unlink(missing_ok=True)
 
 
+def con_sesion(ctx, sesion):
+    ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
+                      "secure": True, "httpOnly": True, "sameSite": "Lax"}])
+
+
 def caliente(p, sesion, a):
     """Servidor, para leer paneles: el juego entero tarda cerca de un minuto en abrirse, así que el Chromium
     sin ventana se deja abierto y se reutiliza mientras se siga usando; PORTERO lo cierra a los TIBIO segundos.
@@ -737,15 +724,12 @@ def caliente(p, sesion, a):
         else:
             sys.exit("No pude arrancar Chromium sin ventana")
         ctx = browser.contexts[0]
-        ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
-                          "secure": True, "httpOnly": True, "sameSite": "Lax"}])
+        con_sesion(ctx, sesion)
         ctx.add_init_script(FRENO_3D)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.set_viewport_size({"width": 390, "height": 700})  # pequeño: menos mapa que pintar
         page.goto(JUGAR)
-        page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
-        page.locator("button.lobby-enter").evaluate("e => e.click()")
-        page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
+        entra(page)
     try:
         r = globals()[f"cmd_{a.cmd}"](browser.contexts[0], a)
     except BaseException:
@@ -768,8 +752,7 @@ def sin_ventana(p, sesion, a):
     browser = p.chromium.launch(executable_path=navegador())
     try:
         ctx = browser.new_context(viewport={"width": 390, "height": 700})
-        ctx.add_cookies([{"name": "civoria_session", "value": sesion, "domain": "civoria.es", "path": "/",
-                          "secure": True, "httpOnly": True, "sameSite": "Lax"}])
+        con_sesion(ctx, sesion)
         ctx.new_page().goto("https://civoria.es/normas")
         globals()[f"cmd_{a.cmd}"](ctx, a)
     finally:
@@ -790,10 +773,9 @@ def main():
     sub.add_parser("panel").add_argument("ruta", nargs="+", help="pestaña y, si la hay, subpestaña")
     sub.add_parser("pulsa").add_argument("json", help="panel y botones que pulsar, en JSON")
     sub.add_parser("explora").add_argument("json", help="como pulsa, con los envíos al servidor cortados")
-    sub.add_parser("puerta").add_argument("json", help="pantalla nueva para panel, en JSON")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
-    if a.cmd in ("tg", "probadas", "puerta"):  # no necesitan la ventana del juego
+    if a.cmd in ("tg", "probadas"):  # no necesitan la ventana del juego
         return globals()[f"cmd_{a.cmd}"](a)
     if a.cmd in ("estado", "get", "snap", "vigila") and config().get("CIVORIA_SESSION"):
         return globals()[f"cmd_{a.cmd}"](None, a)

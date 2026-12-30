@@ -22,7 +22,6 @@ assert separa("Solo una respuesta") == ("Solo una respuesta", None)
 assert separa("x\nORDEN: no es json")[1] is None
 assert separa("x\nORDEN: [1, 2]")[1] is None
 assert separa("ORDEN: {\"type\": \"a\"}\ny luego más texto")[1] is None   # solo vale al final
-assert separa('x\nORDEN: {"puerta": "mapa", "panel": ["Más"], "boton": "Mapa"}')[1]   # pantalla nueva: también se confirma
 # Varias órdenes: una por línea al final; una mala las descarta todas.
 assert separa('Dos.\nORDEN: {"type": "a"}\nORDEN: {"type": "b"}') == ("Dos.", '{"type": "a"}\n{"type": "b"}')
 assert separa('Dos.\nORDEN: {"type": "a"}\nORDEN: nada')[1] is None
@@ -139,17 +138,6 @@ with contextlib.redirect_stdout(io.StringIO()) as salida:
     assert not civ.de_cache(pide("Hoy", "/", "Construir"), "h1", 1100)
     assert civ.de_cache(pide("Hoy"), "h2", 1100, viejos=True) and "ANTES del último cambio" in salida.getvalue()
     assert not civ.de_cache(pide("Hoy"), "h2", 1000 + civ.FRESCO + 1, viejos=True)
-
-# Pantallas nuevas: se guardan aparte, con nombre de una palabra que no pise una pestaña ni una ya fija.
-civ.MAS_PUERTAS = pathlib.Path(tempfile.mkdtemp()) / "puertas.json"
-with contextlib.redirect_stdout(io.StringIO()):
-    civ.cmd_puerta(argparse.Namespace(json='{"puerta": "Mapa", "panel": ["Más"], "boton": "Mapa"}'))
-assert civ.puertas()["mapa"] == (["Más"], "Mapa") and "prensa" in civ.puertas()
-for mala in ('{"puerta": "hoy", "panel": ["Más"], "boton": "x"}', '{"puerta": "dos palabras", "panel": ["Más"], "boton": "x"}', '{"puerta": "prensa", "panel": ["Más"], "boton": "x"}'):
-    try:
-        civ.cmd_puerta(argparse.Namespace(json=mala)); assert False
-    except SystemExit:
-        pass
 
 # Explorar: solo pasa lo que lee; cualquier envío y lo que toque la sesión se corta.
 pet = lambda metodo, url: argparse.Namespace(method=metodo, url=url)
