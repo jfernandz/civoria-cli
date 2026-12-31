@@ -7,6 +7,7 @@ La guía oficial del juego está copiada en `guia/` (un fichero por tema: `obras
 ## Tiempo
 
 - Un mandato es una semana real (720 días de juego); unos 4,3 días de juego por hora real.
+- Un día de juego son unos 14 minutos reales; los plazos que da el juego van en tiempo real. (Guía.)
 - Un mes de juego son unas 7 horas reales: en cada cierre se cobran impuestos y se pagan mantenimiento, políticas y cuotas. (Visto.)
 - Semana: lunes 21:00 investidura; martes, jueves y sábado encuesta; miércoles 21:00 pleno; sábado 21:00 debate; domingo 21:00 elecciones.
 
@@ -37,12 +38,13 @@ La guía oficial del juego está copiada en `guia/` (un fichero por tema: `obras
 
 - **Pacto de investidura con un partido de la IA** («lo que has prometido por sus votos»): se cumple con una obra de ese tipo empezada después del acuerdo y antes del debate del sábado. Visto: una zona comercial nueva lo marcó como hecho. Guía: cumplido **+2**, incumplido **−3**, y ese partido no vuelve a negociar contigo en 14 días. (Con un socio que es jugador sí son +3 y −4.) Código: ampliar no cuenta.
 - Compromisos del programa: se juzgan al acabar el mandato; cuentan las obras que se **inauguran o se amplían** después de prometerlas, aunque ya estuvieran empezadas. (Guía.)
-- Promesa electoral (código): cumplida +6 de popularidad, incumplida −12.
+- Promesa electoral: cumplida +8 de reputación, rota −10 de reputación y −12 de popularidad (guía y actualizaciones); +6 de popularidad al cumplir (código). Solo se le juzga a quien acaba gobernando.
 - Pacto de coalición (código): cumplido +4, incumplido −8.
 
 ## Pleno
 
 - Moción de la oposición: si la aceptas y hay dinero en caja en el pleno, se hace y se cobra allí mismo, sin castigo. Si la aceptas sin dinero, −2 de popularidad y 2 de desgaste (promesa vacía) y no se cobra. Si la rechazas (o no contestas), se vota. (Visto.)
+- Lo confirma la web (actualizaciones, 23-dic): cuando el pleno saca adelante una moción con obra o ampliación, el ayuntamiento la paga, y sale en los movimientos de la caja.
 - **Rechazar una moción que vas a perder no ahorra el dinero.** Si sale contra ti: −4, 4 de desgaste y, si hay caja, la obra se hace y se cobra en el mismo pleno. Visto el 30-12: centro de salud rechazado, perdido 5 a 4, y 105.600 € cobrados a las 21:06. Lo único que evita el pago es no tener ese dinero en caja al llegar el pleno (p. ej. haberlo invertido antes en algo que sí quieres); qué pasa entonces con la obligación no se ha visto.
 - El desgaste (0 a 20) resta intención de voto en todos los grupos, baja solo (cerca de un 27 % al día) y se pone a cero en las elecciones. La tabla de lo que cuesta cada cosa en el pleno está en `guia/semana.md`. (Guía.)
 - La moción «Centro de salud» (pedir uno nuevo) no se paga con la caja: se pide a la comunidad cediendo un solar. La de **ampliar** uno que ya hizo el ayuntamiento sí se paga (visto: 105.600 €). Si varias candidaturas piden lo mismo, se contesta, se vota y se paga una vez. (Guía.)
@@ -74,7 +76,14 @@ La guía oficial del juego está copiada en `guia/` (un fichero por tema: `obras
 - Qué se puede pedir: una obra del plan provincial (la cámara paga el 75 % con un máximo según el tamaño del pueblo; en Purchena, 87.800 €, que es lo que pondría para polideportivo, polígono, zona comercial o planta solar; 43.900 € para un parque), arreglar la carretera de acceso (economía y algo de satisfacción un mandato), bomberos compartidos o recogida de residuos compartida (medio ambiente un mandato). (Visto en el formulario, sin enviarlo.)
 - Pedir una obra **gasta el plan provincial de este año y el del siguiente**. No es seguro que la concedan: deciden los diputados y hay muchas solicitudes. (Visto en el texto de la sala.)
 - La solicitud se presenta con `pulsa`: `{"panel": ["Diputación"], "pulsa": [{"elige": "Obra del plan provincial"}, {"elige": "Polideportivo"}, {"texto": "Presentar la solicitud"}]}` (para las otras ayudas, solo su casilla y el botón). Elegir está probado; presentar, no. La orden de la API no se conoce aún.
+- La ayuda aprobada no es dinero aparte: usa tu plan provincial pagando el 75 % en vez del 50 %, y al colocar la obra viene ya marcada. Cada pueblo recibe como mucho 2 ayudas en 4 plenos. (Guía.)
 - Si la presidencia no elige el orden del día, entran primero los pueblos que menos han recibido; van 3 solicitudes al pleno. La obra aprobada da 5 días para empezarla. (Guía.)
+
+## Carrera
+
+- Alcalde «en funciones» es quien cogió un pueblo libre y aún no ha ganado unas elecciones: gobierna, pero sin préstamos. Ganar da +22 de reputación (+14 más con mayoría absoluta; en Purchena el panel dice 25 y 41) y +3 de agenda. La tabla entera, en `guia/carrera.md`.
+- Objetivos del mandato (en `panel Carrera`): se cobran al cumplirlos, una vez, en dinero para la caja o popularidad. (Guía.)
+- Autonómicas con 90 de reputación y Congreso con 130: te llama tu partido cuando abren las listas. (Guía y panel.)
 
 ## Mapa
 
