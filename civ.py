@@ -572,9 +572,12 @@ def novedades(g, visto, nivel, prensa=None):
         return [], ahora
     avisos = [e["message"] for e in s["events"] if num(e) > visto["evento"]
               and (nivel > 2 or e["kind"] in URGE or "espera tu respuesta" in e["message"])]
+    actuar = [e["message"] for e in s["events"] if num(e) > visto["evento"]
+              and (e["kind"] in ("decision-opened", "work-aid") or "espera tu respuesta" in e["message"])]
     avisos += [f"Pleno: nueva iniciativa «{d['title']}»" for d in c["docket"] if d["id"] not in visto["pleno"] and d["by"] != c["me"]]
     if ahora["censura"] > visto["censura"]:
         avisos.append("Hay una moción de censura registrada.")
+    ahora["actuar"] = actuar + [a for a in avisos if a.startswith(("Pleno:", "Hay una moción"))]  # lo que pide una decisión tuya
     if visto.get("prensa"):  # sin marca previa (primera pasada con prensa) solo se toma nota
         avisos += [titular(f, prensa.get("names", {})) for f in sorted(hechos, key=lambda f: f["at"])
                    if f["at"] > visto["prensa"] and f.get("weight", 1) >= 4 - nivel]
@@ -597,6 +600,9 @@ def cmd_vigila(ctx, a):
         # shortcut: alertas.jsonl crece sin límite (unas líneas al día); recortarlo si llega a molestar
         with open(AQUI / "alertas.jsonl", "a") as f:  # el bot de juego se las pasa al agente
             f.write(json.dumps({"t": time.time(), "texto": texto}, ensure_ascii=False) + "\n")
+    if visto.get("actuar") and conf.get("CIVORIA_BOT_TOKEN"):  # el bot de juego lo recoge y manda una propuesta con botones
+        with open(AQUI / "encargo.txt", "a") as f:
+            f.write("".join(f"- {l}\n" for l in visto["actuar"]))
     fichero.write_text(json.dumps(visto))  # al final: si Telegram falla, se reintenta en la pasada siguiente
     try:  # la copia de la guía se renueva aquí, una vez al día como mucho
         if not GUIA.exists() or time.time() - GUIA.stat().st_mtime > 86400:

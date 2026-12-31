@@ -79,7 +79,9 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 ### Avisos de la partida
 
-`./civ.py vigila` lee la partida y la prensa del pueblo, compara con la pasada anterior y te manda lo nuevo. En el servidor lo lanza un temporizador cada 30 minutos; es la única lectura periódica que hace el proyecto. `CIVORIA_AVISOS` regula cuánto recibes:
+`./civ.py vigila` lee la partida y la prensa del pueblo, compara con la pasada anterior y te manda lo nuevo. En el servidor lo lanza un temporizador cada 30 minutos; es la única lectura periódica que hace el proyecto.
+
+**Avisos con propuesta.** Si lo nuevo pide una decisión tuya (una decisión abierta, una oferta en Vecinos, una ayuda concedida, una iniciativa de la oposición para el pleno o una moción de censura) y hay bot de juego (`CIVORIA_BOT_TOKEN`), `vigila` se lo deja apuntado en `encargo.txt`. El bot lo recoge en menos de un minuto, pregunta al agente qué haría y te manda la propuesta con «Enviar» y «Cancelar», como cualquier otra: nunca ejecuta solo. Esa propuesta espera 4 horas en vez de 30 minutos, y entre las 00:00 y las 08:00 el encargo se guarda hasta la mañana. `CIVORIA_AVISOS` regula cuánto recibes:
 
 | Nivel | Qué avisa |
 |---|---|

@@ -9,16 +9,15 @@ Hecho: `civ.py vigila` cada 30 min por el bot de avisos, y el bot de juego ve lo
 - Prensa de la provincia y de España (hoy solo la del pueblo) y titulares de tipos de noticia aún no vistos.
 - Avisar de plazos que vencen pronto (decisión, pleno, respuestas en Vecinos).
 
-## Avisos con propuesta
+## Modo automático parcial
 
-Unir los dos extremos: cuando `vigila` ve algo que pide una decisión, el bot de juego manda después qué haría, con los botones «Enviar» y «Cancelar». Nunca ejecuta solo.
+Hecho: cuando `vigila` ve algo que pide una decisión, el bot de juego manda una propuesta con botones (README). Falta el modo automático, acordado así:
 
-- **Qué lo dispara:** decisión abierta, oferta de empresa, promotora o concesión, iniciativa nueva de la oposición para el pleno, firmas que contestar y alertas. No: prensa, encuestas ni leyes de arriba (esas siguen siendo solo aviso).
-- **Cómo:** `vigila` deja el encargo en un fichero; el bot de juego, que ya despierta cada 50 s, lo recoge, pregunta al agente «ha pasado esto, ¿qué propones?» y manda la respuesta como cualquier otra propuesta.
-- **Por qué bot llega cada cosa:** el aviso corto, al momento, por el bot de avisos, como hoy; la propuesta, uno a tres minutos después, por el bot de juego, que es el único que atiende los botones.
-- **Límites:** un encargo por pasada de `vigila` (30 min) aunque haya varias novedades; si hay una pregunta tuya en curso, espera; no pisa una propuesta pendiente sin avisar de que la sustituye.
-- **Coste:** una consulta al agente por encargo. En un día normal, de 3 a 6.
-- **Por decidir:** si de noche se guarda el encargo hasta la mañana, y si se prefiere que la propuesta solo se pida al pulsar un botón «¿Qué hago?» bajo el aviso (gasta solo cuando interesa, pero entonces el aviso tendría que mandarlo el bot de juego).
+- Un comando (`/cv auto`) lo enciende y lo apaga; apagado por defecto.
+- Encendido, el bot ejecuta solo, sin botón, una lista blanca de acciones que no gastan dinero y tienen poco que perder: aceptar licencias y concesiones, recibir a mayores y comercio cuando no piden nada, y contestar preguntas del pleno cuando los datos dan la razón.
+- Todo lo demás sigue llegando como propuesta: obras, mociones, decisiones con coste, IBI, políticas, pactos y lo que no se pueda deshacer.
+- Cada acción automática se notifica al momento con su resultado, y el modo se apaga solo si una orden falla.
+- La lista blanca la comprueba el programa sobre la orden, no el agente.
 
 ## Bot más ágil
 

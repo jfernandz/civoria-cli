@@ -7,6 +7,7 @@ from bot import atiende, pregunta_de, separa
 
 import pathlib, tempfile
 bot.NOTAS = pathlib.Path(tempfile.mkdtemp()) / "notas.md"   # nunca las notas de verdad
+bot.ENCARGO = bot.NOTAS.parent / "encargo.txt"                 # ni el encargo de verdad
 
 assert pregunta_de("/cv ¿cuánta agenda tengo?") == "¿cuánta agenda tengo?"
 assert pregunta_de("/civoria  hola ") == "hola"
@@ -156,6 +157,7 @@ g["state"]["events"] += [ev(2, "month-closed", "Otro cierre"), ev(3, "decision-o
 g["council"]["docket"] += [{"id": "b", "by": "uv", "title": "Bus"}, {"id": "c", "by": "yo", "title": "Mía"}]
 g["council"]["poll"]["yo"] = 0.47
 assert civ.novedades(g, visto, 1)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»"]
+assert civ.novedades(g, visto, 3)[1]["actuar"] == ["Avería", "Pleno: nueva iniciativa «Bus»"]   # lo que pide decidir: ni cierres ni encuesta
 assert civ.novedades(g, visto, 2)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»", "Encuesta: tu intención de voto pasa de 50 % a 47 %"]
 assert civ.novedades(g, visto, 3)[0][0] == "Otro cierre"
 assert civ.novedades(g, visto, 0)[0] == [] and civ.novedades(g, civ.novedades(g, visto, 1)[1], 3)[0] == []
@@ -184,6 +186,12 @@ assert [l[2] for l in llamadas if l[1] == "sendMessage"] == ["eco hola", "eco mi
 assert json.loads(bot.MEMO.read_text())["offset"] == 12   # un reinicio sigue desde el último mensaje atendido
 assert ("AVISOS", "setMyCommands", None) in llamadas and not any(l[0] == "AVISOS" and l[1] == "getUpdates" for l in llamadas)
 import civ
+assert bot.encargo(12) is None                                   # sin encargo no se pregunta nada
+bot.ENCARGO.write_text("- Avería\n")
+assert bot.encargo(3) is None and bot.ENCARGO.exists()           # de noche se guarda
+assert "- Avería" in bot.encargo(8) and not bot.ENCARGO.exists() # de día se recoge una sola vez
+assert bot.pulsado("no:1000", ("x", 1000, bot.SIN_PEDIR), 1000 + bot.CADUCA + 1)[0] == "Cancelada."   # la no pedida dura más
+assert "caducado" in bot.pulsado("si:1000", ("x", 1000, bot.SIN_PEDIR), 1000 + bot.SIN_PEDIR + 1)[0]
 assert civ.a_texto('<nav>fuera</nav><article><nav>migas</nav><h2 id="x">El pleno</h2><p>Se vota&nbsp;el <b>miércoles</b>.</p><ul><li>Uno</li><li>Dos</li></ul>'
                    '<table><tr><th>Cuándo</th><th>Qué</th></tr><tr><td>Lunes</td><td>Investidura</td></tr></table></article><script>x</script>') == \
     "## El pleno\n\nSe vota\xa0el miércoles.\n\n- Uno\n- Dos\n\nCuándo | Qué | \n\nLunes | Investidura |\n"
