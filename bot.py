@@ -354,8 +354,12 @@ def main():
             pregunta = pregunta_de(texto)
             if propio and pregunta is None and texto and not texto.startswith("/"):
                 pregunta = texto  # en su propio chat no hace falta escribir /cv delante
-            if str(m.get("chat", {}).get("id")) != chat or pregunta is None:
-                continue  # ni otros chats ni otros comandos
+            if str(m.get("chat", {}).get("id")) != chat:
+                continue  # otros chats, ni caso
+            if pregunta is None:
+                if propio and texto.startswith("/") and texto.split()[0] != "/start":  # que un comando mal escrito no se quede sin respuesta
+                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /cv, /prueba y /silencio; lo demás, escríbelo sin barra.")
+                continue
             global LATIDO
             LATIDO = lambda: tg(token, "sendChatAction", chat_id=chat, action="typing")
             LATIDO()
