@@ -75,7 +75,7 @@ MEMO = AQUI / ".bot.json"  # la propuesta pendiente y HISTORIA, para que un rein
 CADUCA = 1800  # segundos que una propuesta espera a que pulses «Enviar»
 ENCARGO = AQUI / "encargo.txt"  # lo que `civ.py vigila` ha visto que pide una decisión: se contesta con una propuesta
 SILENCIO = True    # de noche los encargos esperan a las 8; `/cv silencio` lo cambia y se guarda en MEMO
-DESPIERTO = False  # `/cv prueba` lo enciende para que su encargo no espere a la mañana
+DESPIERTO = False  # `/cv revisa` lo enciende para que su encargo no espere a la mañana
 SIN_PEDIR = 4 * 3600  # una propuesta que no has pedido espera más: puede pillarte lejos del móvil
 
 
@@ -96,7 +96,7 @@ LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo»
 def pregunta_de(texto):
     """La pregunta de un mensaje «/civoria …» o «/cv …»; None si el mensaje no es para este bot."""
     orden, _, resto = texto.strip().partition(" ")
-    if orden.split("@")[0] in ("/prueba", "/silencio") and not resto:  # atajos: lo mismo que «/cv prueba»
+    if orden.split("@")[0] in ("/revisa", "/silencio") and not resto:  # atajos: lo mismo que «/cv revisa»
         return orden.split("@")[0][1:]
     if orden.split("@")[0] not in ("/civoria", "/cv"):  # en grupos llega como /cv@nombre_del_bot
         return None
@@ -185,11 +185,11 @@ def atiende(pregunta, pendiente, ahora):
         SILENCIO = not SILENCIO
         return ("Silencio nocturno activado: las propuestas tras un aviso esperan a las 08:00." if SILENCIO else
                 "Silencio nocturno desactivado: las propuestas tras un aviso llegan a cualquier hora."), pendiente
-    if orden.lower() == "prueba" and not resto:
+    if orden.lower() == "revisa" and not resto:
         with open(ENCARGO, "a") as f:
-            f.write("- Prueba pedida por el usuario: revisa si ahora mismo hay algo pendiente de decidir en la partida.\n")
+            f.write("- Revisión pedida por el usuario: mira si ahora mismo hay algo pendiente de decidir en la partida.\n")
         DESPIERTO = True
-        return "Prueba en marcha: en un momento te llega la propuesta, como si viniera de un aviso.", pendiente
+        return "Revisando la partida: en un momento te digo si hay algo que decidir, como tras un aviso.", pendiente
     if orden.lower() == "recuerda" and resto:
         return f"Anotado: {anota(resto)}", pendiente
     if orden.lower() == "notas":
@@ -307,10 +307,10 @@ def main():
         viejo = tg(token, "getUpdates", offset=-1)
         offset = viejo[-1]["update_id"] + 1 if viejo else 0
     # Que /cv y /civoria salgan al teclear «/», sin borrar los comandos de otros usos del mismo bot.
-    menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria", "prueba", "silencio")]
+    menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria", "prueba", "revisa", "silencio")]
     menu += [{"command": "cv", "description": "Civoria: pregunta por tu partida o pide una acción"},
              {"command": "civoria", "description": "Civoria: lo mismo que /cv"},
-             {"command": "prueba", "description": "Civoria: revisa ahora si hay algo que decidir y propón"},
+             {"command": "revisa", "description": "Civoria: revisa ahora si hay algo que decidir y propón"},
              {"command": "silencio", "description": "Civoria: quita o pone la espera nocturna de las propuestas"}]
     tg(token, "setMyCommands", commands=json.dumps(menu))
     if propio and conf.get("TELEGRAM_BOT_TOKEN"):  # el bot de avisos ya no atiende /cv: fuera de su menú
@@ -358,7 +358,7 @@ def main():
                 continue  # otros chats, ni caso
             if pregunta is None:
                 if propio and texto.startswith("/") and texto.split()[0] != "/start":  # que un comando mal escrito no se quede sin respuesta
-                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /cv, /prueba y /silencio; lo demás, escríbelo sin barra.")
+                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /cv, /revisa y /silencio; lo demás, escríbelo sin barra.")
                 continue
             global LATIDO
             LATIDO = lambda: tg(token, "sendChatAction", chat_id=chat, action="typing")
