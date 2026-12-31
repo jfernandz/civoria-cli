@@ -47,7 +47,7 @@ if [ "${2:-}" = "--env" ]; then
 fi
 
 # Memoria compartida (notas.md): manda la del servidor, que es donde escribe el bot. La tuya solo sube si allí no hay.
-# shortcut: una nota añadida solo en tu equipo se pierde al desplegar; añádelas con `/cv recuerda` o antes del primer despliegue.
+# shortcut: una nota añadida solo en tu equipo se pierde al desplegar; añádelas con `/recuerda` o antes del primer despliegue.
 if ssh "$host" 'sudo test -s /opt/civoria/civoria-cli/notas.md'; then
     ssh "$host" 'sudo cat /opt/civoria/civoria-cli/notas.md' > notas.md
 elif [ -s notas.md ]; then

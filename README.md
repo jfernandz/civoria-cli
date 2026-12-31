@@ -12,7 +12,7 @@ De menos a más montaje; cada uno añade algo al anterior:
 |---|---|---|
 | **Local** | Un agente en tu terminal que lee la partida y actúa en la ventana del juego | `uv` y un navegador |
 | **Local con avisos** | Lo anterior, y el agente te manda planes o resúmenes a Telegram con `tg` | Además, un bot de Telegram en `.env` |
-| **Servidor** | Preguntar y actuar desde Telegram con `/cv`, sin tu equipo encendido | Además, un servidor con `deploy.sh` y una suscripción de Claude |
+| **Servidor** | Preguntar y actuar desde Telegram, sin tu equipo encendido | Además, un servidor con `deploy.sh` y una suscripción de Claude |
 | **Mixto** | Local y servidor a la vez sobre la misma sesión | Lo de los dos |
 
 El servidor nunca es del todo independiente: iniciar sesión solo se puede hacer en local, y hay que repetirlo cada 30 días para renovarle la sesión.
@@ -96,11 +96,11 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 | `2` | Además, prensa secundaria y cambios en tu intención de voto |
 | `3` | Todo evento y toda noticia |
 
-## Bot de Telegram: `/civoria` y `/cv`
+## Bot de Telegram
 
-`bot.py` escucha los mensajes de tu bot y, cuando escribes `/cv <pregunta>` (o `/civoria <pregunta>`), se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta.
+`bot.py` escucha los mensajes de su bot y, cuando le escribes una pregunta, se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta.
 
-- **Dos bots, si quieres.** Con `CIVORIA_BOT_TOKEN` (un segundo bot de @BotFather; ábrelo y pulsa Iniciar) el juego va por ese y `TELEGRAM_BOT_TOKEN` queda solo para avisos (`tg` y `vigila`). En el chat del bot de juego no hace falta `/cv`: se pregunta escribiendo sin más y sus órdenes son `/revisa`, `/modo`, `/silencio` y `/notas` (un comando que no conozca lo dice). `/cv` y `/civoria` solo hacen falta cuando el bot es compartido, y entonces las órdenes cuelgan de ahí (`/cv modo auto`). Sin esa variable, todo va por el mismo bot. El agente recibe los avisos de las últimas 24 horas, así que puedes preguntarle por ellos.
+- **Dos bots.** El de juego (`CIVORIA_BOT_TOKEN`: un bot de @BotFather solo para esto; ábrelo y pulsa Iniciar) es al que escribes; el de avisos (`TELEGRAM_BOT_TOKEN`) solo envía (`tg` y `vigila`). Al de juego se le pregunta escribiendo sin más, y sus órdenes son `/revisa`, `/modo`, `/silencio`, `/notas`, `/recuerda` y `/olvida`; a un comando que no conoce contesta que no lo conoce. El agente recibe los avisos de las últimas 24 horas, así que puedes preguntarle por ellos.
 - **A quién atiende.** Solo al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 - **Qué puede hacer el agente.** Leer: `estado`, `snap`, `get`, `panel`, `decision` y `explora`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red. El chat del juego (texto libre de otros jugadores) no se le pasa.
 - **Capturas.** Puedes mandarle una captura de pantalla, con o sin texto: el agente la mira y se borra al contestar.
@@ -110,12 +110,12 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 **Lo que sabe del juego.** El bot le da al agente en cada pregunta [JUEGO.md](JUEGO.md), las reglas ya averiguadas, para que no tenga que abrir el juego a buscarlas. Lo que no esté ahí lo busca en `guia/`, una copia en texto de la [guía oficial](https://civoria.es/guia) que baja `./civ.py guia` y que `vigila` renueva una vez al día (16 páginas públicas, sin sesión); así no se consulta la web del juego en cada duda. La copia no se sube al repositorio. Una respuesta que necesite leer paneles puede tardar varios minutos (el límite son 15); mientras, verás «escribiendo…».
 
-**Memoria.** El agente arranca de cero en cada pregunta, así que el bot le da dos cosas: los intercambios de las últimas 12 horas (hasta ocho) y las notas de `notas.md`, que no caducan. Las notas se añaden con `/cv recuerda <texto>` o las propone el propio agente cuando le cuentas algo duradero (tu orientación, tus planes); en ambos casos las escribe el programa y te lo dice. `/cv notas` las lista y `/cv olvida N` borra una. `notas.md` es privado (no va a git) y `deploy.sh` trae al equipo la copia del servidor, para que un agente local trabaje con lo mismo.
+**Memoria.** El agente arranca de cero en cada pregunta, así que el bot le da dos cosas: los intercambios de las últimas 12 horas (hasta ocho) y las notas de `notas.md`, que no caducan. Las notas se añaden con `/recuerda <texto>` o las propone el propio agente cuando le cuentas algo duradero (tu orientación, tus planes); en ambos casos las escribe el programa y te lo dice. `/notas` las lista y `/olvida N` borra una. `notas.md` es privado (no va a git) y `deploy.sh` trae al equipo la copia del servidor, para que un agente local trabaje con lo mismo.
 
 Para **actuar**, pídeselo con palabras. El agente no lo hace: propone la orden (o varias seguidas, hasta 6), el bot te la enseña tal cual y la envía él mismo solo si pulsas el botón «Enviar» que acompaña a la propuesta, en los 30 minutos siguientes. Si son varias, se envían en orden y se para en la primera que falle. Lo que escribas, aunque sea «sí», es conversación y nunca envía nada. Cualquier otro mensaje descarta la propuesta.
 
 ```
-tú:   /cv baja el IBI un nivel
+tú:   baja el IBI un nivel
 bot:  Lo bajaría del nivel 1 al 0: cuesta 1 punto de agenda y entra menos dinero cada mes.
       Propuesta: {"type": "set-tax", "level": 0}
       Pulsa «Enviar» para mandarla. Gasta de verdad y no se puede deshacer.
@@ -148,7 +148,7 @@ Revisa siempre la propuesta antes de pulsar «Enviar»: la mayoría de las órde
    ssh -t servidor 'read -rsp "Token: " T && echo && echo "CLAUDE_CODE_OAUTH_TOKEN=$T" | sudo install -m 600 /dev/stdin /etc/default/civoria-bot.env'
    ./deploy.sh servidor
    ```
-6. Escribe `/cv` a tu bot.
+6. Escríbele a tu bot de juego.
 
 Después:
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Bot de Telegram de civoria-cli: /civoria (usuario civoria)
+Description=Bot de Telegram de civoria-cli (usuario civoria)
 After=network-online.target
 Wants=network-online.target
 
