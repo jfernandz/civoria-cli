@@ -159,8 +159,8 @@ assert civ.novedades(g, visto, 1)[0] == ["Avería", "Pleno: nueva iniciativa «B
 assert civ.novedades(g, visto, 3)[1]["actuar"] == ["Avería", "Pleno: nueva iniciativa «Bus»"]   # lo que pide decidir: ni cierres ni encuesta
 assert civ.novedades(g, visto, 2)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»", "Encuesta: tu intención de voto pasa de 50 % a 47 %"]
 g["world"] = {"agenda": {"points": 8}}
-lleno = civ.novedades(g, visto, 1)[1]
-assert "Agenda llena" in lleno["actuar"][-1] and not any("Agenda" in a for a in civ.novedades(g, lleno, 1)[1]["actuar"])  # avisa una vez
+aviso, lleno = civ.novedades(g, visto, 1)
+assert aviso[-1] == lleno["actuar"][-1] and "Agenda llena" in lleno["actuar"][-1] and not any("Agenda" in a for a in civ.novedades(g, lleno, 1)[1]["actuar"])  # avisa una vez
 del g["world"]
 assert civ.novedades(g, visto, 3)[0][0] == "Otro cierre"
 assert civ.novedades(g, visto, 0)[0] == [] and civ.novedades(g, civ.novedades(g, visto, 1)[1], 3)[0] == []

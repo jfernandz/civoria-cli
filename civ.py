@@ -584,7 +584,8 @@ def novedades(g, visto, nivel, prensa=None):
     ahora["actuar"] = actuar + [a for a in avisos if a.startswith(("Pleno:", "Hay una moción"))]  # lo que pide una decisión tuya
     ahora["agenda"] = g.get("world", {}).get("agenda", {}).get("points", 0)
     if ahora["agenda"] >= 8 > visto.get("agenda", 0):  # solo al llenarse, no en cada pasada
-        ahora["actuar"].append("Agenda llena (8 puntos): los que lleguen ahora se pierden; mira si conviene gastar alguno")
+        avisos.append("Agenda llena (8 puntos): los que lleguen ahora se pierden; mira si conviene gastar alguno")
+        ahora["actuar"].append(avisos[-1])
     if visto.get("prensa"):  # sin marca previa (primera pasada con prensa) solo se toma nota
         avisos += [titular(f, prensa.get("names", {})) for f in sorted(hechos, key=lambda f: f["at"])
                    if f["at"] > visto["prensa"] and f.get("weight", 1) >= 4 - nivel]
