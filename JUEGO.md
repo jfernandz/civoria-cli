@@ -78,5 +78,5 @@ La guía oficial del juego está copiada en `guia/` (un fichero por tema: `obras
 
 ## Mapa
 
-- `Construir` → «Edificios del pueblo» lista los edificios; al tocar uno, la cámara va hasta él. (Guía; no se ha mirado si el ayuntamiento sale ahí.)
+- `Construir` → «Edificios del pueblo» lista los edificios; al tocar uno, la cámara va hasta él. (Guía.) Solo salen las obras del ayuntamiento: el edificio del ayuntamiento no está en la lista (visto).
 - Cada pueblo tiene una plaza enlosada con el ayuntamiento al lado (actualizaciones). No hay botón que centre el mapa en él, no está en `/api/game` y nada se hace pulsándolo: «recibir en el ayuntamiento» es `Pueblo Vecinos`. (Visto.)
