@@ -274,7 +274,7 @@ def entra(page):
     page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
 
 
-def ir(page, ruta):
+def ir(page, ruta, recarga=True):
     """Abre un panel pulsando solo en la barra de pestañas y en las subpestañas: navegar no puede gastar nada."""
     if page.locator("button.lobby-enter").count():  # ventana recién abierta o recargada
         entra(page)
@@ -303,6 +303,10 @@ def ir(page, ruta):
         botones = page.locator(f"{sel} button, {sel} a")
         nombres = [" ".join(t.split()) for t in botones.all_inner_texts()]
         hits = [i for i, t in enumerate(nombres) if t.lower().startswith(nombre.lower())]
+        if not nombres and recarga:  # la ventana está en otro sitio (p. ej. visitando otro pueblo): vuelve al tuyo
+            page.goto(JUGAR)
+            page.wait_for_selector("button.lobby-enter", timeout=60000)  # sin esperar, `ir` aún no vería la bienvenida
+            return ir(page, ruta, False)
         if len(hits) != 1:
             sys.exit(f"No hay una pestaña «{nombre}». Las que hay: {', '.join(nombres)}. Además: {', '.join(PUERTAS)}")
         if "is-on" in (botones.nth(hits[0]).get_attribute("class") or ""):
@@ -578,6 +582,9 @@ def novedades(g, visto, nivel, prensa=None):
     if ahora["censura"] > visto["censura"]:
         avisos.append("Hay una moción de censura registrada.")
     ahora["actuar"] = actuar + [a for a in avisos if a.startswith(("Pleno:", "Hay una moción"))]  # lo que pide una decisión tuya
+    ahora["agenda"] = g.get("world", {}).get("agenda", {}).get("points", 0)
+    if ahora["agenda"] >= 8 > visto.get("agenda", 0):  # solo al llenarse, no en cada pasada
+        ahora["actuar"].append("Agenda llena (8 puntos): los que lleguen ahora se pierden; mira si conviene gastar alguno")
     if visto.get("prensa"):  # sin marca previa (primera pasada con prensa) solo se toma nota
         avisos += [titular(f, prensa.get("names", {})) for f in sorted(hechos, key=lambda f: f["at"])
                    if f["at"] > visto["prensa"] and f.get("weight", 1) >= 4 - nivel]

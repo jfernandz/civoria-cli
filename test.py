@@ -158,6 +158,10 @@ g["council"]["poll"]["yo"] = 0.47
 assert civ.novedades(g, visto, 1)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»"]
 assert civ.novedades(g, visto, 3)[1]["actuar"] == ["Avería", "Pleno: nueva iniciativa «Bus»"]   # lo que pide decidir: ni cierres ni encuesta
 assert civ.novedades(g, visto, 2)[0] == ["Avería", "Pleno: nueva iniciativa «Bus»", "Encuesta: tu intención de voto pasa de 50 % a 47 %"]
+g["world"] = {"agenda": {"points": 8}}
+lleno = civ.novedades(g, visto, 1)[1]
+assert "Agenda llena" in lleno["actuar"][-1] and not any("Agenda" in a for a in civ.novedades(g, lleno, 1)[1]["actuar"])  # avisa una vez
+del g["world"]
 assert civ.novedades(g, visto, 3)[0][0] == "Otro cierre"
 assert civ.novedades(g, visto, 0)[0] == [] and civ.novedades(g, civ.novedades(g, visto, 1)[1], 3)[0] == []
 # Prensa: la primera vez solo toma nota; luego filtra por importancia (nivel 1 → 3, nivel 2 → 2 y 3, nivel 3 → todo).
