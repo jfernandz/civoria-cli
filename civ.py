@@ -30,7 +30,7 @@
 Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
 pulsa usan la ventana del juego si está abierta; si no, un Chromium sin ventana mientras dura la orden.
 """
-import argparse, html, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, html, http.client, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 import sinventana as sv
 try:
     import fcntl
@@ -531,8 +531,8 @@ def telegram(token, metodo, **params):
             return json.load(r)["result"]
     except urllib.error.HTTPError as e:  # sin la URL: lleva el token
         sys.exit(f"Telegram rechazó {metodo}: HTTP {e.code} {e.read().decode(errors='replace')[:200]}")
-    except urllib.error.URLError as e:
-        sys.exit(f"No pude hablar con Telegram: {e.reason}")
+    except (OSError, http.client.HTTPException, ValueError) as e:  # también el corte a media respuesta, que no es URLError
+        sys.exit(f"No pude hablar con Telegram: {getattr(e, 'reason', e)}")
 
 
 URGE = ("decision-opened", "work-aid", "higher-law")  # eventos que piden actuar o van contra ti

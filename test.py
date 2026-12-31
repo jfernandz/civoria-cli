@@ -187,4 +187,11 @@ import civ
 assert civ.a_texto('<nav>fuera</nav><article><nav>migas</nav><h2 id="x">El pleno</h2><p>Se vota&nbsp;el <b>miércoles</b>.</p><ul><li>Uno</li><li>Dos</li></ul>'
                    '<table><tr><th>Cuándo</th><th>Qué</th></tr><tr><td>Lunes</td><td>Investidura</td></tr></table></article><script>x</script>') == \
     "## El pleno\n\nSe vota\xa0el miércoles.\n\n- Uno\n- Dos\n\nCuándo | Qué | \n\nLunes | Investidura |\n"
+def _corte(*a, **k): raise TimeoutError("The read operation timed out")
+_urlopen, civ.urllib.request.urlopen = civ.urllib.request.urlopen, _corte
+try:
+    civ.telegram("t", "getUpdates"); raise AssertionError("debía salir")
+except SystemExit as e:  # un corte a media respuesta se reintenta, no tumba el bot
+    assert "No pude hablar con Telegram" in str(e) and "t/getUpdates" not in str(e)
+civ.urllib.request.urlopen = _urlopen
 print("ok")
