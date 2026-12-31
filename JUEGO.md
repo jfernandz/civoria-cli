@@ -2,6 +2,8 @@
 
 Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la partida; «código» es leído en el código de la web y puede no coincidir con el servidor. Las cifras en euros son las de un pueblo del tamaño de Purchena: en otro cambian.
 
+La guía oficial está en https://civoria.es/guia (páginas `/guia/obras`, `/guia/oposicion`, `/guia/semana`, `/guia/diputacion`…) y las novedades en `/actualizaciones`: son públicas y se leen sin sesión. Ante una regla dudosa, mirar ahí antes de deducirla.
+
 ## Tiempo
 
 - Un mandato es una semana real (720 días de juego); unos 4,3 días de juego por hora real.
@@ -44,6 +46,11 @@ Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la 
 - Pregunta de la oposición: contestar cuesta menos que no contestar cuando las cifras le dan la razón. (Visto: −1 frente a −3.)
 - Comparecer sobre un tema, una vez por semana: +2 si las cifras te acompañan, −1 si no. (Visto.)
 
+## Debate del sábado
+
+- En `panel Política Elecciones` se elige postura y tono para tres preguntas, y se pueden cambiar hasta que empiece. Dar datos gana a quien ataca, atacar gana a quien es cercano y ser cercano gana a quien da datos. Usar el mismo tono en las tres resta puntos. (Guía.)
+- El panel dice qué tono «se espera» de cada partido de la IA en cada pregunta; el de los jugadores no. Cambiar el tono no cuesta agenda ni dinero y queda en `state.debate.tones`. (Visto.)
+
 ## Vecinos, empresas y decisiones
 
 - Recibir a un grupo: +1 o +2 de popularidad al momento. Si su servicio no llega al 100 %, piden mejorarlo en 28 horas: +3 si cumples, −3 si no. Cada grupo, una vez cada 7 horas. (Visto.)
@@ -62,3 +69,8 @@ Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la 
 - Qué se puede pedir: una obra del plan provincial (la cámara paga el 75 % con un máximo según el tamaño del pueblo; en Purchena, 87.800 €, que es lo que pondría para polideportivo, polígono, zona comercial o planta solar; 43.900 € para un parque), arreglar la carretera de acceso (economía y algo de satisfacción un mandato), bomberos compartidos o recogida de residuos compartida (medio ambiente un mandato). (Visto en el formulario, sin enviarlo.)
 - Pedir una obra **gasta el plan provincial de este año y el del siguiente**. No es seguro que la concedan: deciden los diputados y hay muchas solicitudes. (Visto en el texto de la sala.)
 - La solicitud se presenta con `pulsa`: `{"panel": ["Diputación"], "pulsa": [{"elige": "Obra del plan provincial"}, {"elige": "Polideportivo"}, {"texto": "Presentar la solicitud"}]}` (para las otras ayudas, solo su casilla y el botón). Elegir está probado; presentar, no. La orden de la API no se conoce aún.
+- Si la presidencia no elige el orden del día, entran primero los pueblos que menos han recibido; van 3 solicitudes al pleno. La obra aprobada da 5 días para empezarla. (Guía.)
+
+## Mapa
+
+- Cada pueblo tiene una plaza enlosada con el ayuntamiento al lado (actualizaciones). No hay botón que centre el mapa en él, no está en `/api/game` y nada se hace pulsándolo: «recibir en el ayuntamiento» es `Pueblo Vecinos`. (Visto.)
