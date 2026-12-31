@@ -56,7 +56,10 @@ AVISO = (
     "ACTUAR. Tú no ejecutas nada: explica qué harías y qué cuesta, y acaba con una línea `ORDEN: {...}` por cada acción "
     "(hasta 6, en orden de envío). El programa se las enseña al usuario, que las confirma todas de una vez; se para en "
     "la primera que falle. Cada intercambio tarda, así que agrupa lo que puedas. Si no estás seguro de una orden o de "
-    "sus valores, no la propongas: dilo.\n"
+    "sus valores, no la propongas: dilo. Algunas órdenes sencillas pueden enviarse sin esperar al botón: si ves una "
+    "disyuntiva real que el usuario querría decidir (p. ej. licencia completa o con condiciones cuando la satisfacción "
+    "o el medio ambiente van justos o se vota pronto, o algo que choque con sus notas), añade una línea "
+    "`CONSULTA: <motivo corto>` y entonces nada se enviará sin su botón.\n"
     "- Con orden en COMANDOS.md: su JSON, p. ej. `ORDEN: {\"type\": \"set-tax\", \"level\": 0}`. Las decisiones, siempre con "
     "`resolve-decision` y el número de `option` que da `decision`.\n"
     "- Sin orden conocida: pulsar en pantalla, `ORDEN: {\"panel\": [\"Política\", \"Pleno\"], \"pulsa\": [{\"texto\": \"Aceptar\", "
@@ -77,6 +80,7 @@ ENCARGO = AQUI / "encargo.txt"  # lo que `civ.py vigila` ha visto que pide una d
 MODOS = {"manual": "solo contesto cuando me escribes o usas /revisa; nada llega solo.",
          "propone": "tras cada aviso de la vigilancia te mando qué haría, y tú lo aceptas con el botón.",
          "auto": "como «propone», pero envío sin preguntar lo que esté encendido en /lista. Lo demás, con botón."}
+CONSULTA = False   # el agente ha pedido que esta propuesta no se envíe sin botón (línea «CONSULTA:»)
 LISTA = {"licencias": True, "recibir": True}  # qué puede ir sin botón en modo auto; `/lista` enciende o apaga cada cosa
 QUE = {"licencias": "dar licencias y concesiones", "recibir": "recibir a un grupo que no pide nada"}
 MODO = "propone"   # `/modo ...` lo cambia y se guarda en MEMO
@@ -228,7 +232,8 @@ def automatico(pendiente, ahora):
 
 def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
-    global SILENCIO, DESPIERTO, MODO
+    global SILENCIO, DESPIERTO, MODO, CONSULTA
+    CONSULTA = False
     orden, _, resto = pregunta.strip().partition(" ")
     if orden.lower() == "lista":
         cosa, _, valor = resto.lower().partition(" ")
@@ -263,10 +268,13 @@ def atiende(pregunta, pendiente, ahora):
         NOTAS.write_text("".join(f"- {n}\n" for n in ns))
         return f"Olvidado: {fuera}", pendiente
     lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
-    texto, orden = separa("\n".join(l for l in lineas if not l.startswith("NOTA:")))
+    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:"))))
     HISTORIA.append((ahora, pregunta, texto[:600]))
     del HISTORIA[:-8]
     for l in lineas:
+        if l.startswith("CONSULTA:"):
+            CONSULTA = True
+            texto += f"\n\nNo envío nada sin tu botón: {l[9:].strip() or 'prefiero que lo decidas tú'}"
         if l.startswith("NOTA:") and l[5:].strip():
             texto += f"\n\nAnotado: {anota(l[5:])}\n(/notas para verlas, /olvida N para borrar una)"
     if not orden:
@@ -380,7 +388,7 @@ def main():
         t0, antes = time.time(), pendiente
         r, pendiente = atiende(pregunta, pendiente, t0)
         r = cabecera + r
-        if auto and pendiente and pendiente is not antes:
+        if auto and not CONSULTA and pendiente and pendiente is not antes:
             hecho, pendiente = automatico(pendiente, t0)
             r += hecho
         print(f"> {pregunta}\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)  # al registro de systemd, para poder revisar qué pasó

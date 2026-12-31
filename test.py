@@ -195,6 +195,11 @@ assert "quitado" in atiende(pregunta_de("/silencio no"), None, 0)[0] and not bot
 assert pregunta_de("/notas") == "notas" and pregunta_de("/olvida 2") == "olvida 2"
 assert atiende("revisa", ("x", 1), 0)[1] == ("x", 1) and bot.DESPIERTO and "Revisión pedida" in bot.encargo(12)   # deja un encargo y no toca la propuesta
 bot.DESPIERTO = False
+bot.responde = lambda p: 'Hay disyuntiva.\nCONSULTA: la satisfacción va justa\nORDEN: {"type": "private-answer", "id": "pv1", "answer": "yes"}'
+r, pend = atiende("¿qué hago?", None, 1000)
+assert bot.CONSULTA and "No envío nada sin tu botón: la satisfacción va justa" in r and "CONSULTA:" not in r and pend[0].startswith('{"type": "private-answer"')
+bot.responde = lambda p: "Todo bien."
+assert atiende("¿y ahora?", None, 1000) == ("Todo bien.", None) and not bot.CONSULTA     # la consulta no se arrastra a la siguiente
 # Modo automático: la lista blanca la decide el programa
 panel = lambda: "Familias\nHumor 59 · +1 de popularidad\nPiden más deporte: un polideportivo\nMayores\nHumor 73 · +1 de popularidad\nNo piden nada: la sanidad ya llega\n"
 lic, may, fam = '{"type": "private-answer", "id": "pv1", "answer": "yes"}', '{"type": "mayor-audience", "group": "seniors"}', '{"type": "mayor-audience", "group": "families"}'
