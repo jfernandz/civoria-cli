@@ -56,6 +56,7 @@ La guía oficial del juego está copiada en `guia/` (un fichero por tema: `obras
 
 - En `panel Política Elecciones` se elige postura y tono para tres preguntas, y se pueden cambiar hasta que empiece. Gana quien elige las posturas que más gustan a los vecinos del pueblo, y el ganador suma popularidad. Dar datos gana a quien ataca, atacar gana a quien es cercano y ser cercano gana a quien da datos. Usar el mismo tono en las tres resta puntos. (Guía.)
 - El panel dice qué tono «se espera» de cada partido de la IA en cada pregunta; el de los jugadores no. Cambiar el tono no cuesta agenda ni dinero y queda en `state.debate.tones`. (Visto.)
+- Por qué sube o baja el voto de cada grupo (humor, hacia dónde va, lo que más le gusta y le molesta): `civ.py explora '{"panel": ["Política", "Elecciones"], "pulsa": [{"texto": "Por qué sube o baja"}]}'`. (Visto.)
 
 ## Vecinos, empresas y decisiones
 

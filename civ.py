@@ -49,7 +49,7 @@ PUERTO = 9222  # shortcut: puerto fijo, cámbialo si ya tienes otro Chromium en 
 JUGAR = "https://civoria.es/jugar"
 RUTAS_SNAP = ["/api/game", "/api/sync", "/api/nation", "/api/nation/me", "/api/elections",
               "/api/season", "/api/facts?town={town}", "/api/chat?unread=1"]
-SEL = "button,[role=button],a"
+SEL = "button,[role=button],a,summary"  # summary: los desplegables («Por qué sube o baja»)
 ETIQUETA = "e => (e.innerText||e.getAttribute('aria-label')||e.title||'').trim().replace(/\\s+/g,' ')"
 BOTONES = f"() => [...document.querySelectorAll('{SEL}')].map((e,i) => [i, e.checkVisibility() ? ({ETIQUETA})(e) : '']).filter(x => x[1])"
 # Para cada botón repetido, su "fila": el mayor ancestro que no contiene a ninguno de los otros.
