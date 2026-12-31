@@ -83,7 +83,11 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 **Avisos con propuesta.** Si lo nuevo pide una decisión tuya (una decisión abierta, una oferta en Vecinos, una ayuda concedida, una iniciativa de la oposición para el pleno o una moción de censura) y hay bot de juego (`CIVORIA_BOT_TOKEN`), `vigila` se lo deja apuntado en `encargo.txt`. El bot lo recoge en menos de un minuto, pregunta al agente qué haría y te manda la propuesta con «Enviar» y «Cancelar», como cualquier otra: nunca ejecuta solo. Esa propuesta espera 4 horas en vez de 30 minutos, y entre las 00:00 y las 08:00 el encargo se guarda hasta la mañana. `/cv silencio` quita o pone esa espera nocturna, y `/cv revisa` hace el recorrido entero al momento (encargo, agente y propuesta con botones) con la partida tal como está.
 
-**Modo automático parcial.** `/cv auto` lo enciende y lo apaga; viene apagado. Encendido, de la propuesta que sigue a un aviso (o a `/cv revisa`) el bot envía sin esperar al botón solo dos cosas: dar una licencia o una concesión (`private-answer` con `yes`) y recibir a un grupo cuando el panel de Vecinos dice que no pide nada. Esa lista la comprueba el programa sobre cada orden (`segura` en `bot.py`), no el agente. Todo lo demás (obras, mociones, decisiones, impuestos, pactos, cualquier `pulsa`) sigue esperando tu «Enviar». Te cuenta cada orden que manda con su resultado y, si una falla, se apaga solo. A lo que preguntas tú directamente no se aplica. `CIVORIA_AVISOS` regula cuánto recibes:
+**Tres modos**, con `/cv modo manual`, `/cv modo propone` o `/cv modo auto` (`/cv modo` dice cuál está puesto; se conserva al reiniciar):
+
+- **manual:** el bot solo contesta cuando le escribes o usas `/cv revisa`. Nada llega solo; lo que vea la vigilancia te llega como aviso por el otro bot, sin propuesta.
+- **propone** (el de partida): tras cada aviso que pide una decisión te manda qué haría, y tú lo aceptas con el botón.
+- **auto:** como «propone», pero envía sin esperar al botón solo dos cosas: dar una licencia o una concesión (`private-answer` con `yes`) y recibir a un grupo cuando el panel de Vecinos dice que no pide nada. Esa lista la comprueba el programa sobre cada orden (`segura` en `bot.py`), no el agente. Todo lo demás (obras, mociones, decisiones, impuestos, pactos, cualquier `pulsa`) sigue esperando tu «Enviar». Te cuenta cada orden que manda con su resultado y, si una falla, vuelve solo a «propone». A lo que preguntas tú directamente no se aplica.
 
 | Nivel | Qué avisa |
 |---|---|
