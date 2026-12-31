@@ -6,6 +6,7 @@ yo.json
 __pycache__/
 verificadas.jsonl
 notas.md
+guia/
 vigila.json
 alertas.jsonl
 .caliente

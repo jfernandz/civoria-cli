@@ -24,12 +24,13 @@
   ./civ.py tg [TEXTO]      te manda TEXTO (o lo que llegue por stdin) a Telegram; ver README
   ./civ.py probadas        marca en COMANDOS.md las órdenes de verificadas.jsonl (y de stdin) como probadas
   ./civ.py vigila          lee la partida una vez y avisa por Telegram de lo nuevo (para un temporizador)
+  ./civ.py guia            descarga la guía oficial del juego a guia/ (texto, para buscar con grep)
   ./civ.py cookie          imprime CIVORIA_SESSION=... para usar estado/get/snap sin navegador
 
 Con CIVORIA_SESSION en el entorno o en .env, estado, get y snap no usan navegador. cmd, panel y
 pulsa usan la ventana del juego si está abierta; si no, un Chromium sin ventana mientras dura la orden.
 """
-import argparse, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, html, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 import sinventana as sv
 try:
     import fcntl
@@ -597,6 +598,41 @@ def cmd_vigila(ctx, a):
         with open(AQUI / "alertas.jsonl", "a") as f:  # el bot de juego se las pasa al agente
             f.write(json.dumps({"t": time.time(), "texto": texto}, ensure_ascii=False) + "\n")
     fichero.write_text(json.dumps(visto))  # al final: si Telegram falla, se reintenta en la pasada siguiente
+    try:  # la copia de la guía se renueva aquí, una vez al día como mucho
+        if not GUIA.exists() or time.time() - GUIA.stat().st_mtime > 86400:
+            GUIA.mkdir(exist_ok=True)
+            os.utime(GUIA)  # antes de bajar: si falla, no se reintenta hasta mañana
+            cmd_guia()
+    except OSError as e:
+        print(f"No pude renovar la guía: {e}")
+
+
+GUIA = AQUI / "guia"  # copia local de la guía oficial: se consulta esta, no la web
+
+
+def a_texto(pagina_html):
+    """El artículo de una página de la guía, en texto: títulos con #, listas con guion, tablas con |."""
+    t = re.search(r"<article.*?</article>", pagina_html, re.S)
+    t = re.sub(r"<(script|style|svg|nav|aside)\b.*?</\1>", "", t.group(0) if t else pagina_html, flags=re.S)
+    t = re.sub(r"<h([1-4])[^>]*>", lambda m: "\n\n" + "#" * int(m[1]) + " ", t)
+    t = re.sub(r"<li[^>]*>", "\n- ", t)
+    t = re.sub(r"</t[dh]>", " | ", t)
+    t = re.sub(r"</?(p|tr|div|section|summary|details|ul|ol|table|br|h[1-4])\b[^>]*>", "\n", t)
+    t = html.unescape(re.sub(r"<[^>]+>", "", t))
+    return re.sub(r"\n\s*\n+", "\n\n", re.sub(r"[ \t]+", " ", t)).strip() + "\n"
+
+
+def cmd_guia(a=None):
+    """Baja las páginas públicas de la guía y las novedades, sin sesión: unas 17 peticiones seguidas, con pausa."""
+    def baja(ruta):
+        with urllib.request.urlopen("https://civoria.es" + ruta, timeout=30) as r:
+            return r.read().decode("utf-8", "replace")
+    rutas = sorted(set(re.findall(r'href="(/guia/[a-z-]+)"', baja("/guia")))) + ["/actualizaciones"]
+    GUIA.mkdir(exist_ok=True)
+    for ruta in rutas:
+        time.sleep(1)
+        (GUIA / (ruta.rsplit("/", 1)[1] + ".md")).write_text(a_texto(baja(ruta)))
+    print(f"Guía guardada en {GUIA}: {len(rutas)} páginas.")
 
 
 def cmd_cookie(ctx, a):
@@ -660,7 +696,7 @@ def sin_ventana(p, sesion, a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie", "probadas", "decision", "vigila"):
+    for nombre in ("login", "open", "snap", "estado", "ui", "text", "sniff", "cookie", "probadas", "decision", "vigila", "guia"):
         sub.add_parser(nombre)
     sub.add_parser("get").add_argument("rutas", nargs="+")
     pc = sub.add_parser("click")
@@ -673,7 +709,7 @@ def main():
     sub.add_parser("explora").add_argument("json", help="como pulsa, con los envíos al servidor cortados")
     sub.add_parser("tg").add_argument("texto", nargs="*")
     a = ap.parse_args()
-    if a.cmd in ("tg", "probadas"):  # no necesitan la ventana del juego
+    if a.cmd in ("tg", "probadas", "guia"):  # no necesitan la ventana del juego
         return globals()[f"cmd_{a.cmd}"](a)
     if a.cmd in ("estado", "get", "snap", "vigila") and config().get("CIVORIA_SESSION"):
         return globals()[f"cmd_{a.cmd}"](None, a)

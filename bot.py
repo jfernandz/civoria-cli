@@ -45,6 +45,8 @@ AVISO = (
     "Política y Más, con subpestaña si la hay (`Política Pleno`), y las pantallas Diputación, Prensa y Carrera. La primera "
     f"lectura tarda cerca de un minuto: pide varios de una vez separados por `/`. Estos suelen estar ya leídos: `panel {PANELES}`. "
     "Cada panel acaba con sus botones y lo que se puede elegir.\n"
+    "- Las reglas: si algo no está en las de abajo, búscalo con Grep en `guia/` (copia de la guía oficial del juego, un "
+    "fichero por tema) antes de deducirlo o de abrir paneles; si tampoco está, dilo como incógnita.\n"
     "- `python3 civ.py decision`: las decisiones pendientes y sus opciones numeradas.\n"
     "- `python3 civ.py explora '{\"panel\": [\"Más\"], \"pulsa\": [{\"texto\": \"Mapa\"}]}'`: para lo que no conozcas. Abre el "
     "panel y da los pasos con los envíos al servidor cortados, así que no cambia nada: sirve para ver adónde lleva un botón, "

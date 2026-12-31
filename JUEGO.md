@@ -1,8 +1,8 @@
 # Reglas del juego ya averiguadas
 
-Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la partida; «código» es leído en el código de la web y puede no coincidir con el servidor. Las cifras en euros son las de un pueblo del tamaño de Purchena: en otro cambian.
+Lo que no viene en la API y ha costado averiguar. «Visto» es comprobado en la partida; «guía» sale de la guía oficial; «código» es leído en el código de la web y puede no coincidir con el servidor: si choca con la guía, manda la guía. Las cifras en euros son las de un pueblo del tamaño de Purchena: en otro cambian.
 
-La guía oficial está en https://civoria.es/guia (páginas `/guia/obras`, `/guia/oposicion`, `/guia/semana`, `/guia/diputacion`…) y las novedades en `/actualizaciones`: son públicas y se leen sin sesión. Ante una regla dudosa, mirar ahí antes de deducirla.
+La guía oficial del juego está copiada en `guia/` (un fichero por tema: `obras`, `oposicion`, `semana`, `vecinos`, `dinero`, `agenda`, `decisiones`, `diputacion`, `carrera`, `partidos`, `transporte`, `pase`…, y `actualizaciones` con las novedades). Aquí solo va lo que la guía no dice o lo que se ha visto en la partida: ante una regla que no esté aquí, buscar con grep en `guia/` antes de deducirla.
 
 ## Tiempo
 
@@ -12,7 +12,7 @@ La guía oficial está en https://civoria.es/guia (páginas `/guia/obras`, `/gui
 
 ## Agenda
 
-- Máximo 8 puntos; +1 cada 2 horas reales; con 8 no se acumula.
+- Máximo 8 puntos; +1 cada 2 horas reales; con 8 no se acumula. Puntos extra hasta 12 («8+2», se gastan primero y no caducan): +3 al ganar unas elecciones, +1 la primera entrada de cada día, y las recargas del pase (como mucho 3 al día, no en las 6 horas antes de votar). (Guía.)
 - Cuesta 1: recibir a un grupo, cambiar el IBI, poner o quitar una política, comparecer en el pleno. Cuesta 2: empezar una obra, obras de calles. (Visto.)
 - No cuestan agenda: decisiones, licencias y concesiones, contestar iniciativas del pleno. (Visto.)
 
@@ -20,20 +20,23 @@ La guía oficial está en https://civoria.es/guia (páginas `/guia/obras`, `/gui
 
 - El IBI va de −2 (muy bajo) a 2 (muy alto); 0 es «normal». Rectificar un cambio en la hora siguiente es gratis. (Visto.)
 - En campaña los vecinos juzgan la media del IBI de todo el mandato, no el nivel del último día. (Visto.)
-- Los bancos solo prestan a un alcalde que ha ganado unas elecciones. (Visto.)
+- Los bancos solo prestan a un alcalde que ha ganado unas elecciones (visto), nunca en las últimas 21 horas antes de votar ni con la caja en rojo; el préstamo es para una obra concreta y tiene límite de deuda y de cuota (guía, `obras`).
 - Retirar una política en marcha resta 2 de popularidad. (Visto.)
 
 ## Obras
 
 - Empezar una obra nueva exige un solar del tamaño adecuado; polideportivo y polígono necesitan terreno grande, que se consigue recalificando (unas 7 horas).
-- **Plan provincial:** la Diputación paga parte de una obra al año de juego (unas 84 horas reales). Se aplica solo al empezar la obra. Visto: 58.500 € en una zona comercial de 133.000 €.
-- **Ayuda de la comunidad** (código, salvo donde se indica): cubre hasta el 40 % de obras de servicios flojos. Contestan a los 100 días; si en ese momento la caja no tiene la parte del ayuntamiento, la deniegan (visto). Concedida, vale 500 días para empezar la obra. Denegada, no se puede volver a pedir hasta 720 días después. No se junta con préstamo ni con el plan provincial.
+- **Plan provincial:** la Diputación paga el 50 % de una obra, con un tope según el tamaño del pueblo (en Purchena, 58.500 €: visto en una zona comercial de 133.000 €), y vuelve a los 360 días de juego (unas 84 horas reales) de haberlo usado; `state.provincePlanDay` es el día en que se usó. Sale ya marcado al colocar la obra y se puede desmarcar para guardarlo. No se junta con préstamo. Si cancelas la obra, la Diputación se queda su parte. (Guía.)
+- Cancelar una obra en marcha devuelve el 50 %; derribar cuesta el 10 % y popularidad; ampliar tarda la mitad que la obra y sube el mantenimiento (×1,5 y ×2). Una obra solo cuenta (servicios, empleo, ingresos, programa) al inaugurarse; polideportivo, 14 horas. (Guía.)
+- Deporte más barato que un polideportivo: pista (solar pequeño, cubre el 30 %), piscina (40 %) o campo de fútbol (55 %); pero solo el polideportivo cuenta para el compromiso «Polideportivo» del programa. (Guía.)
+- **Ayuda de la comunidad** (pueblos de menos de 5.000 habitantes): paga el 40 % de una obra de un servicio flojo. Contestan en unas 23 horas; si en ese momento la caja no tiene la parte del ayuntamiento, la deniegan (visto). Concedida, hay 5 días reales para empezar la obra. Se puede pedir una cada 14 días reales, o a los 7 si la deniegan. No se junta con préstamo ni con el plan provincial. (Guía.)
 - Ampliar un edificio existente es más barato que hacer uno nuevo (visto: zona comercial, 79.800 € frente a 133.000 €), pero no cuenta como obra nueva para los pactos.
 - Precios vistos de obra nueva: parque 58.500 €; almazara 81.900 €; zona comercial 133.000 €; polideportivo 203.000 €; polígono 234.000 €.
 
 ## Pactos y promesas
 
-- **Pacto de investidura** («lo que has prometido por sus votos»): se cumple con una obra nueva de ese tipo empezada después del acuerdo y antes del debate del sábado. Visto: una zona comercial nueva lo marcó como hecho. Código: cumplido +3, incumplido −4; ampliar no cuenta.
+- **Pacto de investidura con un partido de la IA** («lo que has prometido por sus votos»): se cumple con una obra de ese tipo empezada después del acuerdo y antes del debate del sábado. Visto: una zona comercial nueva lo marcó como hecho. Guía: cumplido **+2**, incumplido **−3**, y ese partido no vuelve a negociar contigo en 14 días. (Con un socio que es jugador sí son +3 y −4.) Código: ampliar no cuenta.
+- Compromisos del programa: se juzgan al acabar el mandato; cuentan las obras que se **inauguran o se amplían** después de prometerlas, aunque ya estuvieran empezadas. (Guía.)
 - Promesa electoral (código): cumplida +6 de popularidad, incumplida −12.
 - Pacto de coalición (código): cumplido +4, incumplido −8.
 
@@ -41,19 +44,21 @@ La guía oficial está en https://civoria.es/guia (páginas `/guia/obras`, `/gui
 
 - Moción de la oposición: si la aceptas y hay dinero en caja en el pleno, se hace y se cobra allí mismo, sin castigo. Si la aceptas sin dinero, −2 de popularidad y 2 de desgaste (promesa vacía) y no se cobra. Si la rechazas (o no contestas), se vota. (Visto.)
 - **Rechazar una moción que vas a perder no ahorra el dinero.** Si sale contra ti: −4, 4 de desgaste y, si hay caja, la obra se hace y se cobra en el mismo pleno. Visto el 30-12: centro de salud rechazado, perdido 5 a 4, y 105.600 € cobrados a las 21:06. Lo único que evita el pago es no tener ese dinero en caja al llegar el pleno (p. ej. haberlo invertido antes en algo que sí quieres); qué pasa entonces con la obligación no se ha visto.
-- El desgaste del pleno resta intención de voto, baja solo (cerca de un 27 % al día) y se pone a cero en las elecciones. (Leído en el panel.)
+- El desgaste (0 a 20) resta intención de voto en todos los grupos, baja solo (cerca de un 27 % al día) y se pone a cero en las elecciones. La tabla de lo que cuesta cada cosa en el pleno está en `guia/semana.md`. (Guía.)
+- La moción «Centro de salud» (pedir uno nuevo) no se paga con la caja: se pide a la comunidad cediendo un solar. La de **ampliar** uno que ya hizo el ayuntamiento sí se paga (visto: 105.600 €). Si varias candidaturas piden lo mismo, se contesta, se vota y se paga una vez. (Guía.)
 - Si la obra ya está hecha o en marcha al llegar el pleno, la moción cuenta como cumplida. (Código.)
 - Pregunta de la oposición: contestar cuesta menos que no contestar cuando las cifras le dan la razón. (Visto: −1 frente a −3.)
 - Comparecer sobre un tema, una vez por semana: +2 si las cifras te acompañan, −1 si no. (Visto.)
 
 ## Debate del sábado
 
-- En `panel Política Elecciones` se elige postura y tono para tres preguntas, y se pueden cambiar hasta que empiece. Dar datos gana a quien ataca, atacar gana a quien es cercano y ser cercano gana a quien da datos. Usar el mismo tono en las tres resta puntos. (Guía.)
+- En `panel Política Elecciones` se elige postura y tono para tres preguntas, y se pueden cambiar hasta que empiece. Gana quien elige las posturas que más gustan a los vecinos del pueblo, y el ganador suma popularidad. Dar datos gana a quien ataca, atacar gana a quien es cercano y ser cercano gana a quien da datos. Usar el mismo tono en las tres resta puntos. (Guía.)
 - El panel dice qué tono «se espera» de cada partido de la IA en cada pregunta; el de los jugadores no. Cambiar el tono no cuesta agenda ni dinero y queda en `state.debate.tones`. (Visto.)
 
 ## Vecinos, empresas y decisiones
 
-- Recibir a un grupo: +1 o +2 de popularidad al momento. Si su servicio no llega al 100 %, piden mejorarlo en 28 horas: +3 si cumples, −3 si no. Cada grupo, una vez cada 7 horas. (Visto.)
+- Recibir a un grupo: +1 o +2 de popularidad al momento. Si su servicio no llega al 100 %, piden mejorarlo en 28 horas: +3 si mejora, −3 si no. Cada grupo, una vez cada 7 horas. (Visto.) Para la sanidad basta con pedir el centro a la comunidad o tenerlo en obras (guía); para los demás servicios no consta que una obra en marcha valga, y una obra no da servicio hasta inaugurarse.
+- Misiones del día (en Hoy): recibir a un grupo concreto y dos entre empezar una obra, tocar las cuentas, comparecer o mejorar calles y transporte. Cada una +1 de popularidad; las tres, +2 de reputación. (Guía.)
 - Licencia a una empresa: dinero y empleos; −1 de medio ambiente durante un tiempo. Concesión de un servicio: canon; −1 de satisfacción durante un tiempo. (Código; el panel no lo avisa.)
 - Decisiones: las opciones y sus efectos solo salen en el diálogo. Léelas con `civ.py decision` y resuélvelas con `resolve-decision`; pulsar el botón de la opción no las cierra. (Visto.)
 - Lo que se hace desde otro dispositivo no se refleja en una ventana ya abierta hasta recargarla. (Visto.)
@@ -73,4 +78,5 @@ La guía oficial está en https://civoria.es/guia (páginas `/guia/obras`, `/gui
 
 ## Mapa
 
+- `Construir` → «Edificios del pueblo» lista los edificios; al tocar uno, la cámara va hasta él. (Guía; no se ha mirado si el ayuntamiento sale ahí.)
 - Cada pueblo tiene una plaza enlosada con el ayuntamiento al lado (actualizaciones). No hay botón que centre el mapa en él, no está en `/api/game` y nada se hace pulsándolo: «recibir en el ayuntamiento» es `Pueblo Vecinos`. (Visto.)
