@@ -96,6 +96,8 @@ LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo»
 def pregunta_de(texto):
     """La pregunta de un mensaje «/civoria …» o «/cv …»; None si el mensaje no es para este bot."""
     orden, _, resto = texto.strip().partition(" ")
+    if orden.split("@")[0] in ("/prueba", "/silencio") and not resto:  # atajos: lo mismo que «/cv prueba»
+        return orden.split("@")[0][1:]
     if orden.split("@")[0] not in ("/civoria", "/cv"):  # en grupos llega como /cv@nombre_del_bot
         return None
     return resto.strip() or "¿Cómo va mi partida?"
@@ -305,9 +307,11 @@ def main():
         viejo = tg(token, "getUpdates", offset=-1)
         offset = viejo[-1]["update_id"] + 1 if viejo else 0
     # Que /cv y /civoria salgan al teclear «/», sin borrar los comandos de otros usos del mismo bot.
-    menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria")]
+    menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria", "prueba", "silencio")]
     menu += [{"command": "cv", "description": "Civoria: pregunta por tu partida o pide una acción"},
-             {"command": "civoria", "description": "Civoria: lo mismo que /cv"}]
+             {"command": "civoria", "description": "Civoria: lo mismo que /cv"},
+             {"command": "prueba", "description": "Civoria: revisa ahora si hay algo que decidir y propón"},
+             {"command": "silencio", "description": "Civoria: quita o pone la espera nocturna de las propuestas"}]
     tg(token, "setMyCommands", commands=json.dumps(menu))
     if propio and conf.get("TELEGRAM_BOT_TOKEN"):  # el bot de avisos ya no atiende /cv: fuera de su menú
         avisos = conf["TELEGRAM_BOT_TOKEN"]

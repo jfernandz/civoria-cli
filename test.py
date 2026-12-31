@@ -11,6 +11,7 @@ bot.ENCARGO = bot.NOTAS.parent / "encargo.txt"                 # ni el encargo d
 
 assert pregunta_de("/cv ¿cuánta agenda tengo?") == "¿cuánta agenda tengo?"
 assert pregunta_de("/civoria  hola ") == "hola"
+assert pregunta_de("/prueba") == "prueba" and pregunta_de("/silencio@mi_bot") == "silencio" and pregunta_de("/otra") is None
 assert pregunta_de("/cv@mi_bot hola") == "hola"
 assert pregunta_de("/cv") == "¿Cómo va mi partida?"
 assert pregunta_de("/cvx hola") is None          # otro comando que empieza igual
