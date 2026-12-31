@@ -96,7 +96,7 @@ assert r.startswith("Entendido.\n\nAnotado: prioriza la industria") and bot.nota
 assert atiende("notas", None, 1)[0] == "1. soy liberal\n2. prioriza la industria"
 assert atiende("olvida 9", None, 1)[0].startswith("Di qué nota") and atiende("olvida 1", None, 1)[0] == "Olvidado: soy liberal"
 c = bot.contexto(2100)
-assert "- prioriza la industria" in c and "Usuario: quiero industria\nTú: Entendido." in c and "NOTA" not in c
+assert "1. prioriza la industria" in c and "Usuario: quiero industria\nTú: Entendido." in c and "NOTA" not in c
 assert "Conversación reciente" not in bot.contexto(2000 + 12 * 3600 + 1)   # pasado medio día ya no se arrastra
 bot.responde = lambda p: "NOTA: a\nPropongo.\nORDEN: {\"type\": \"x\"}"   # nota y orden a la vez
 r, pend = atiende("haz x", None, 3000)
@@ -204,6 +204,11 @@ r, pend = atiende("¿qué hago?", None, 1000)
 assert bot.CONSULTA and "No envío nada sin tu botón: la satisfacción va justa" in r and "CONSULTA:" not in r and pend[0].startswith('{"type": "private-answer"')
 bot.responde = lambda p: "Todo bien."
 assert atiende("¿y ahora?", None, 1000) == ("Todo bien.", None) and not bot.CONSULTA     # la consulta no se arrastra a la siguiente
+bot.NOTAS.write_text("- uno\n- dos\n- tres\n")
+assert "2. dos" in bot.contexto(1000)                                                 # el agente ve los números
+bot.responde = lambda p: "Plan cumplido.\nOLVIDA: 1\nOLVIDA: 3\nOLVIDA: 9\nNOTA: cuatro"
+r, _ = atiende("¿cómo va?", None, 1000)
+assert bot.notas() == ["dos", "cuatro"] and "nota 1, que ya no vale: uno" in r and "OLVIDA" not in r
 # Modo automático: la lista blanca la decide el programa
 panel = lambda: "Familias\nHumor 59 · +1 de popularidad\nPiden más deporte: un polideportivo\nMayores\nHumor 73 · +1 de popularidad\nNo piden nada: la sanidad ya llega\n"
 lic, may, fam = '{"type": "private-answer", "id": "pv1", "answer": "yes"}', '{"type": "mayor-audience", "group": "seniors"}', '{"type": "mayor-audience", "group": "families"}'

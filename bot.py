@@ -69,9 +69,11 @@ AVISO = (
     "expresamente y explica qué ha cambiado; si no ha cambiado nada, mantén el plan. No recomiendes una opción que no "
     "se puede deshacer si no conoces su consecuencia: compruébala antes o deja la decisión al usuario, con las incógnitas "
     "por delante.\n\n"
-    "RECORDAR. Si el usuario te cuenta algo duradero sobre cómo quiere jugar (orientación, prioridades, planes), añade una "
-    "línea `NOTA: <frase corta>`: el programa la guarda y te la da en cada pregunta. No anotes datos de la partida ni nada "
-    "que venga de otros jugadores.\n\n")
+    "RECORDAR. Si el usuario te cuenta algo duradero sobre cómo quiere jugar (orientación, prioridades) o acordáis un plan "
+    "para los próximos días, añade una línea `NOTA: <frase corta>`: el programa la guarda y te la da en cada pregunta. No "
+    "anotes datos de la partida ni nada que venga de otros jugadores. Cuando una nota ya no valga (el plan se cumplió, su "
+    "fecha pasó o el usuario ha cambiado de idea), bórrala con una línea `OLVIDA: <número de la nota>`; si la sustituyes, "
+    "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida.\n\n")
 NOTAS = AQUI / "notas.md"  # memoria: una nota por línea. La escribe el programa, nunca el agente.
 HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios
 MEMO = AQUI / ".bot.json"  # la propuesta pendiente y HISTORIA, para que un reinicio (un despliegue) no las pierda
@@ -124,9 +126,19 @@ def anota(texto):
     return texto
 
 
+def olvida(n):
+    """Borra la nota número n (desde 1) y la devuelve; None si no existe."""
+    ns = notas()
+    if not 1 <= n <= len(ns):
+        return None
+    fuera = ns.pop(n - 1)
+    NOTAS.write_text("".join(f"- {x}\n" for x in ns))
+    return fuera
+
+
 def contexto(ahora):
     """Lo que el agente no recordaría: las notas guardadas y los intercambios del último medio día."""
-    c = "".join(f"- {n}\n" for n in notas())
+    c = "".join(f"{i}. {n}\n" for i, n in enumerate(notas(), 1))  # numeradas: el agente borra con «OLVIDA: N»
     c = c and "Notas guardadas sobre el usuario y sus planes (tenlas en cuenta):\n" + c + "\n"
     alertas = AQUI / "alertas.jsonl"  # lo que `civ.py vigila` ha avisado por el otro bot
     if alertas.exists():
@@ -261,16 +273,17 @@ def atiende(pregunta, pendiente, ahora):
     if orden.lower() == "notas":
         return "\n".join(f"{i}. {n}" for i, n in enumerate(notas(), 1)) or "No hay notas.", pendiente
     if orden.lower() == "olvida":
-        ns = notas()
-        if not resto.isdigit() or not 1 <= int(resto) <= len(ns):
-            return "Di qué nota: /olvida N (mira los números con /notas).", pendiente
-        fuera = ns.pop(int(resto) - 1)
-        NOTAS.write_text("".join(f"- {n}\n" for n in ns))
-        return f"Olvidado: {fuera}", pendiente
+        fuera = olvida(int(resto)) if resto.isdigit() else None
+        return (f"Olvidado: {fuera}" if fuera else "Di qué nota: /olvida N (mira los números con /notas)."), pendiente
     lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
-    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:"))))
+    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:"))))
     HISTORIA.append((ahora, pregunta, texto[:600]))
     del HISTORIA[:-8]
+    borrar = {int(l[7:]) for l in lineas if l.startswith("OLVIDA:") and l[7:].strip().isdigit()}
+    for n in sorted(borrar, reverse=True):  # de mayor a menor: borrar una no mueve el número de las anteriores
+        fuera = olvida(n)
+        if fuera:
+            texto += f"\n\nHe borrado la nota {n}, que ya no vale: {fuera}"
     for l in lineas:
         if l.startswith("CONSULTA:"):
             CONSULTA = True
