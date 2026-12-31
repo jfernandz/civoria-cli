@@ -81,7 +81,9 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 `./civ.py vigila` lee la partida y la prensa del pueblo, compara con la pasada anterior y te manda lo nuevo. En el servidor lo lanza un temporizador cada 30 minutos; es la única lectura periódica que hace el proyecto.
 
-**Avisos con propuesta.** Si lo nuevo pide una decisión tuya (una decisión abierta, una oferta en Vecinos, una ayuda concedida, una iniciativa de la oposición para el pleno o una moción de censura) y hay bot de juego (`CIVORIA_BOT_TOKEN`), `vigila` se lo deja apuntado en `encargo.txt`. El bot lo recoge en menos de un minuto, pregunta al agente qué haría y te manda la propuesta con «Enviar» y «Cancelar», como cualquier otra: nunca ejecuta solo. Esa propuesta espera 4 horas en vez de 30 minutos, y entre las 00:00 y las 08:00 el encargo se guarda hasta la mañana. `/cv silencio` quita o pone esa espera nocturna, y `/cv revisa` hace el recorrido entero al momento (encargo, agente y propuesta con botones) con la partida tal como está. `CIVORIA_AVISOS` regula cuánto recibes:
+**Avisos con propuesta.** Si lo nuevo pide una decisión tuya (una decisión abierta, una oferta en Vecinos, una ayuda concedida, una iniciativa de la oposición para el pleno o una moción de censura) y hay bot de juego (`CIVORIA_BOT_TOKEN`), `vigila` se lo deja apuntado en `encargo.txt`. El bot lo recoge en menos de un minuto, pregunta al agente qué haría y te manda la propuesta con «Enviar» y «Cancelar», como cualquier otra: nunca ejecuta solo. Esa propuesta espera 4 horas en vez de 30 minutos, y entre las 00:00 y las 08:00 el encargo se guarda hasta la mañana. `/cv silencio` quita o pone esa espera nocturna, y `/cv revisa` hace el recorrido entero al momento (encargo, agente y propuesta con botones) con la partida tal como está.
+
+**Modo automático parcial.** `/cv auto` lo enciende y lo apaga; viene apagado. Encendido, de la propuesta que sigue a un aviso (o a `/cv revisa`) el bot envía sin esperar al botón solo dos cosas: dar una licencia o una concesión (`private-answer` con `yes`) y recibir a un grupo cuando el panel de Vecinos dice que no pide nada. Esa lista la comprueba el programa sobre cada orden (`segura` en `bot.py`), no el agente. Todo lo demás (obras, mociones, decisiones, impuestos, pactos, cualquier `pulsa`) sigue esperando tu «Enviar». Te cuenta cada orden que manda con su resultado y, si una falla, se apaga solo. A lo que preguntas tú directamente no se aplica. `CIVORIA_AVISOS` regula cuánto recibes:
 
 | Nivel | Qué avisa |
 |---|---|
@@ -219,7 +221,7 @@ No es una API oficial: puede cambiar sin aviso.
 
 ## Uso responsable
 
-Las normas de Civoria no mencionan la automatización, pero su `robots.txt` excluye `/jugar` para rastreadores y es un juego contra otras personas. Esto está pensado para consultar tu propia cuenta de forma puntual y para acciones sueltas que tú decides, no para un bot que juegue solo ni para sondear el servidor en bucle. La única lectura periódica es `vigila`: la partida y su prensa, cada 30 minutos. La cuenta que se arriesga es la tuya.
+Las normas de Civoria no mencionan la automatización, pero su `robots.txt` excluye `/jugar` para rastreadores y es un juego contra otras personas. Esto está pensado para consultar tu propia cuenta de forma puntual y para acciones sueltas que tú decides, no para un bot que juegue solo ni para sondear el servidor en bucle. Lo único que puede ir sin tu visto bueno es la lista corta del modo automático parcial, y solo si lo enciendes. La única lectura periódica es `vigila`: la partida y su prensa, cada 30 minutos. La cuenta que se arriesga es la tuya.
 
 ## Licencia
 

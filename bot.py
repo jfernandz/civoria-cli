@@ -74,6 +74,7 @@ HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios
 MEMO = AQUI / ".bot.json"  # la propuesta pendiente y HISTORIA, para que un reinicio (un despliegue) no las pierda
 CADUCA = 1800  # segundos que una propuesta espera a que pulses «Enviar»
 ENCARGO = AQUI / "encargo.txt"  # lo que `civ.py vigila` ha visto que pide una decisión: se contesta con una propuesta
+AUTO = False       # `/cv auto`: tras un aviso, las órdenes de la lista blanca (segura) se envían sin esperar al botón
 SILENCIO = True    # de noche los encargos esperan a las 8; `/cv silencio` lo cambia y se guarda en MEMO
 DESPIERTO = False  # `/cv revisa` lo enciende para que su encargo no espere a la mañana
 SIN_PEDIR = 4 * 3600  # una propuesta que no has pedido espera más: puede pillarte lejos del móvil
@@ -96,7 +97,7 @@ LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo»
 def pregunta_de(texto):
     """La pregunta de un mensaje «/civoria …» o «/cv …»; None si el mensaje no es para este bot."""
     orden, _, resto = texto.strip().partition(" ")
-    if orden.split("@")[0] in ("/revisa", "/silencio") and not resto:  # atajos: lo mismo que «/cv revisa»
+    if orden.split("@")[0] in ("/revisa", "/silencio", "/auto") and not resto:  # atajos: lo mismo que «/cv revisa»
         return orden.split("@")[0][1:]
     if orden.split("@")[0] not in ("/civoria", "/cv"):  # en grupos llega como /cv@nombre_del_bot
         return None
@@ -177,10 +178,58 @@ def ejecuta(orden):
     return (r.stdout + r.stderr).strip() or f"Sin respuesta (código {r.returncode})"
 
 
+GRUPOS = {"young": "Jóvenes", "families": "Familias", "seniors": "Mayores", "business": "Comercio"}
+
+
+def vecinos():
+    return subprocess.run([sys.executable, "civ.py", "panel", "Pueblo", "Vecinos"], cwd=AQUI, capture_output=True, text=True, timeout=180).stdout
+
+
+def segura(orden, panel=vecinos):
+    """¿Puede enviarse sin tu visto bueno? Lo decide este programa, no el agente: solo lo que no gasta y tiene poco que perder."""
+    try:
+        o = json.loads(orden)
+    except ValueError:
+        return False
+    if o.get("type") == "private-answer":  # dar una licencia o una concesión: entra dinero
+        return set(o) == {"type", "id", "answer"} and o["answer"] == "yes"
+    if o.get("type") == "mayor-audience" and set(o) == {"type", "group"}:  # recibir a un grupo, solo si no va a pedir nada
+        grupo = GRUPOS.get(o["group"])
+        return bool(grupo and re.search(rf"^{grupo}\n[^\n]*\nNo piden nada", panel(), re.M))
+    return False
+
+
+def automatico(pendiente, ahora):
+    """Envía ya las órdenes seguras de una propuesta. Devuelve (qué ha hecho, la propuesta que queda para el botón)."""
+    global AUTO
+    ordenes = pendiente[0].split("\n")
+    hechas = []
+    for o in [o for o in ordenes if segura(o)]:
+        hechas.append((o, ejecuta(o)))
+        if not hechas[-1][1].startswith("Hecho."):
+            AUTO = False  # algo no va como se esperaba: mejor que vuelvas a decidir tú
+            break
+    if not hechas:
+        return "", pendiente
+    resto = [o for o in ordenes if o not in [h[0] for h in hechas]]
+    texto = "\n\nEn automático he enviado ya:\n" + "\n".join(f"- `{o}`\n{r}" for o, r in hechas)
+    if not AUTO:
+        texto += "\nEsa última ha fallado: apago el modo automático (`/auto` lo vuelve a encender)."
+    if resto:
+        texto += "\n\nLos botones envían solo lo que queda:\n" + "\n".join(f"- `{o}`" for o in resto)
+    HISTORIA.append((ahora, "(modo automático)", "; ".join(f"{o}: {r[:80]}" for o, r in hechas)[:600]))
+    return texto, (("\n".join(resto), *pendiente[1:]) if resto else None)
+
+
 def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
-    global SILENCIO, DESPIERTO
+    global SILENCIO, DESPIERTO, AUTO
     orden, _, resto = pregunta.strip().partition(" ")
+    if orden.lower() == "auto" and not resto:
+        AUTO = not AUTO
+        return ("Modo automático encendido. Tras un aviso enviaré sin preguntar solo esto: dar licencias y concesiones, y recibir "
+                "a un grupo cuando no pide nada. Lo demás, con botones, como siempre. Te cuento cada cosa que haga." if AUTO else
+                "Modo automático apagado: todo vuelve a pasar por el botón."), pendiente
     if orden.lower() == "silencio" and not resto:
         SILENCIO = not SILENCIO
         return ("Silencio nocturno activado: las propuestas tras un aviso esperan a las 08:00." if SILENCIO else
@@ -291,7 +340,7 @@ def tg(token, metodo, **params):
 
 
 def main():
-    global SILENCIO, DESPIERTO
+    global SILENCIO, DESPIERTO, AUTO
     conf = config()
     # Bot propio para jugar, si lo hay; si no, se comparte el de avisos (TELEGRAM_BOT_TOKEN), como siempre.
     propio = bool(conf.get("CIVORIA_BOT_TOKEN"))
@@ -300,30 +349,34 @@ def main():
     try:  # tras un reinicio se sigue donde se estaba: la propuesta pendiente, la conversación y los mensajes sin atender
         memo = json.loads(MEMO.read_text())
         pendiente, HISTORIA[:] = memo["pendiente"] and tuple(memo["pendiente"]), [tuple(h) for h in memo["historia"]]
-        offset, SILENCIO = memo.get("offset"), memo.get("silencio", True)
+        offset, SILENCIO, AUTO = memo.get("offset"), memo.get("silencio", True), memo.get("auto", False)
     except (OSError, ValueError, KeyError, TypeError):
         pass
     if offset is None:  # primera vez: no se contesta a lo que hubiera de antes
         viejo = tg(token, "getUpdates", offset=-1)
         offset = viejo[-1]["update_id"] + 1 if viejo else 0
     # Que /cv y /civoria salgan al teclear «/», sin borrar los comandos de otros usos del mismo bot.
-    menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria", "prueba", "revisa", "silencio")]
+    menu = [c for c in tg(token, "getMyCommands") if c["command"] not in ("cv", "civoria", "prueba", "revisa", "silencio", "auto")]
     menu += [{"command": "cv", "description": "Civoria: pregunta por tu partida o pide una acción"},
              {"command": "civoria", "description": "Civoria: lo mismo que /cv"},
              {"command": "revisa", "description": "Civoria: revisa ahora si hay algo que decidir y propón"},
-             {"command": "silencio", "description": "Civoria: quita o pone la espera nocturna de las propuestas"}]
+             {"command": "silencio", "description": "Civoria: quita o pone la espera nocturna de las propuestas"},
+             {"command": "auto", "description": "Civoria: enciende o apaga el modo automático parcial"}]
     tg(token, "setMyCommands", commands=json.dumps(menu))
     if propio and conf.get("TELEGRAM_BOT_TOKEN"):  # el bot de avisos ya no atiende /cv: fuera de su menú
         avisos = conf["TELEGRAM_BOT_TOKEN"]
         resto = [c for c in tg(avisos, "getMyCommands") if c["command"] not in ("cv", "civoria")]
         tg(avisos, "setMyCommands", commands=json.dumps(resto)) if resto else tg(avisos, "deleteMyCommands")
-    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO}, ensure_ascii=False))
+    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "auto": AUTO}, ensure_ascii=False))
 
-    def contesta(pregunta, cabecera=""):
+    def contesta(pregunta, cabecera="", auto=False):
         nonlocal pendiente
-        t0 = time.time()
+        t0, antes = time.time(), pendiente
         r, pendiente = atiende(pregunta, pendiente, t0)
         r = cabecera + r
+        if auto and pendiente and pendiente is not antes:
+            hecho, pendiente = automatico(pendiente, t0)
+            r += hecho
         print(f"> {pregunta}\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
         trozos = [r[i:i + 4000] for i in range(0, len(r), 4000)]  # límite de Telegram: 4096, con margen para las etiquetas
         for i, trozo in enumerate(trozos):
@@ -358,7 +411,7 @@ def main():
                 continue  # otros chats, ni caso
             if pregunta is None:
                 if propio and texto.startswith("/") and texto.split()[0] != "/start":  # que un comando mal escrito no se quede sin respuesta
-                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /cv, /revisa y /silencio; lo demás, escríbelo sin barra.")
+                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /cv, /revisa, /silencio y /auto; lo demás, escríbelo sin barra.")
                 continue
             global LATIDO
             LATIDO = lambda: tg(token, "sendChatAction", chat_id=chat, action="typing")
@@ -375,7 +428,7 @@ def main():
         DESPIERTO = False
         if e:
             antes = pendiente
-            contesta(e, "Aviso de la partida · ")
+            contesta(e, "Aviso de la partida · ", AUTO)
             if pendiente and pendiente is not antes:
                 pendiente = (*pendiente, SIN_PEDIR)
                 if antes:

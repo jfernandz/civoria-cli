@@ -9,16 +9,6 @@ Hecho: `civ.py vigila` cada 30 min por el bot de avisos, y el bot de juego ve lo
 - Prensa de la provincia y de España (hoy solo la del pueblo) y titulares de tipos de noticia aún no vistos.
 - Avisar de plazos que vencen pronto (decisión, pleno, respuestas en Vecinos).
 
-## Modo automático parcial
-
-Hecho: cuando `vigila` ve algo que pide una decisión, el bot de juego manda una propuesta con botones (README). Falta el modo automático, acordado así:
-
-- Un comando (`/cv auto`) lo enciende y lo apaga; apagado por defecto.
-- Encendido, el bot ejecuta solo, sin botón, una lista blanca de acciones que no gastan dinero y tienen poco que perder: aceptar licencias y concesiones, recibir a mayores y comercio cuando no piden nada, y contestar preguntas del pleno cuando los datos dan la razón.
-- Todo lo demás sigue llegando como propuesta: obras, mociones, decisiones con coste, IBI, políticas, pactos y lo que no se pueda deshacer.
-- Cada acción automática se notifica al momento con su resultado, y el modo se apaga solo si una orden falla.
-- La lista blanca la comprueba el programa sobre la orden, no el agente.
-
 ## Bot más ágil
 
 - **Medir dónde se va el tiempo.** Una pregunta en frío tardó 275 s y explorar el Pase con `explora`, 587 s (Pi 4). Falta saber cuánto es el modelo, cuánto el navegador y si el agente explora de más.
