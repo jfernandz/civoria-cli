@@ -74,6 +74,8 @@ HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios
 MEMO = AQUI / ".bot.json"  # la propuesta pendiente y HISTORIA, para que un reinicio (un despliegue) no las pierda
 CADUCA = 1800  # segundos que una propuesta espera a que pulses «Enviar»
 ENCARGO = AQUI / "encargo.txt"  # lo que `civ.py vigila` ha visto que pide una decisión: se contesta con una propuesta
+SILENCIO = True    # de noche los encargos esperan a las 8; `/cv silencio` lo cambia y se guarda en MEMO
+DESPIERTO = False  # `/cv prueba` lo enciende para que su encargo no espere a la mañana
 SIN_PEDIR = 4 * 3600  # una propuesta que no has pedido espera más: puede pillarte lejos del móvil
 
 
@@ -175,7 +177,17 @@ def ejecuta(orden):
 
 def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
+    global SILENCIO, DESPIERTO
     orden, _, resto = pregunta.strip().partition(" ")
+    if orden.lower() == "silencio" and not resto:
+        SILENCIO = not SILENCIO
+        return ("Silencio nocturno activado: las propuestas tras un aviso esperan a las 08:00." if SILENCIO else
+                "Silencio nocturno desactivado: las propuestas tras un aviso llegan a cualquier hora."), pendiente
+    if orden.lower() == "prueba" and not resto:
+        with open(ENCARGO, "a") as f:
+            f.write("- Prueba pedida por el usuario: revisa si ahora mismo hay algo pendiente de decidir en la partida.\n")
+        DESPIERTO = True
+        return "Prueba en marcha: en un momento te llega la propuesta, como si viniera de un aviso.", pendiente
     if orden.lower() == "recuerda" and resto:
         return f"Anotado: {anota(resto)}", pendiente
     if orden.lower() == "notas":
@@ -277,6 +289,7 @@ def tg(token, metodo, **params):
 
 
 def main():
+    global SILENCIO, DESPIERTO
     conf = config()
     # Bot propio para jugar, si lo hay; si no, se comparte el de avisos (TELEGRAM_BOT_TOKEN), como siempre.
     propio = bool(conf.get("CIVORIA_BOT_TOKEN"))
@@ -285,7 +298,7 @@ def main():
     try:  # tras un reinicio se sigue donde se estaba: la propuesta pendiente, la conversación y los mensajes sin atender
         memo = json.loads(MEMO.read_text())
         pendiente, HISTORIA[:] = memo["pendiente"] and tuple(memo["pendiente"]), [tuple(h) for h in memo["historia"]]
-        offset = memo.get("offset")
+        offset, SILENCIO = memo.get("offset"), memo.get("silencio", True)
     except (OSError, ValueError, KeyError, TypeError):
         pass
     if offset is None:  # primera vez: no se contesta a lo que hubiera de antes
@@ -300,7 +313,7 @@ def main():
         avisos = conf["TELEGRAM_BOT_TOKEN"]
         resto = [c for c in tg(avisos, "getMyCommands") if c["command"] not in ("cv", "civoria")]
         tg(avisos, "setMyCommands", commands=json.dumps(resto)) if resto else tg(avisos, "deleteMyCommands")
-    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset}, ensure_ascii=False))
+    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO}, ensure_ascii=False))
 
     def contesta(pregunta, cabecera=""):
         nonlocal pendiente
@@ -350,7 +363,8 @@ def main():
             finally:
                 if captura:
                     (AQUI / captura).unlink(missing_ok=True)
-        e = encargo(time.localtime().tm_hour)
+        e = encargo(time.localtime().tm_hour if SILENCIO and not DESPIERTO else 12)
+        DESPIERTO = False
         if e:
             antes = pendiente
             contesta(e, "Aviso de la partida · ")

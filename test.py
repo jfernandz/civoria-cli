@@ -191,6 +191,9 @@ bot.ENCARGO.write_text("- Avería\n")
 assert bot.encargo(3) is None and bot.ENCARGO.exists()           # de noche se guarda
 assert "- Avería" in bot.encargo(8) and not bot.ENCARGO.exists() # de día se recoge una sola vez
 assert bot.pulsado("no:1000", ("x", 1000, bot.SIN_PEDIR), 1000 + bot.CADUCA + 1)[0] == "Cancelada."   # la no pedida dura más
+assert "desactivado" in atiende("silencio", None, 0)[0] and not bot.SILENCIO and "activado" in atiende("Silencio", None, 0)[0] and bot.SILENCIO
+assert atiende("prueba", ("x", 1), 0)[1] == ("x", 1) and bot.DESPIERTO and "Prueba pedida" in bot.encargo(12)   # deja un encargo y no toca la propuesta
+bot.DESPIERTO = False
 assert "caducado" in bot.pulsado("si:1000", ("x", 1000, bot.SIN_PEDIR), 1000 + bot.SIN_PEDIR + 1)[0]
 assert civ.a_texto('<nav>fuera</nav><article><nav>migas</nav><h2 id="x">El pleno</h2><p>Se vota&nbsp;el <b>miércoles</b>.</p><ul><li>Uno</li><li>Dos</li></ul>'
                    '<table><tr><th>Cuándo</th><th>Qué</th></tr><tr><td>Lunes</td><td>Investidura</td></tr></table></article><script>x</script>') == \
