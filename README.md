@@ -87,7 +87,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 - **manual:** el bot solo contesta cuando le escribes o usas `/revisa`. Nada llega solo; lo que vea la vigilancia te llega como aviso por el otro bot, sin propuesta.
 - **propone** (el de partida): tras cada aviso que pide una decisión te manda qué haría, y tú lo aceptas con el botón.
-- **auto:** como «propone», pero envía sin esperar al botón solo dos cosas: dar una licencia o una concesión (`private-answer` con `yes`) y recibir a un grupo cuando el panel de Vecinos dice que no pide nada. Esa lista la comprueba el programa sobre cada orden (`segura` en `bot.py`), no el agente. Todo lo demás (obras, mociones, decisiones, impuestos, pactos, cualquier `pulsa`) sigue esperando tu «Enviar». Te cuenta cada orden que manda con su resultado y, si una falla, vuelve solo a «propone». A lo que preguntas tú directamente no se aplica.
+- **auto:** como «propone», pero envía sin esperar al botón solo dos cosas: dar una licencia o una concesión (`private-answer` con `yes`) y recibir a un grupo cuando el panel de Vecinos dice que no pide nada. Esa lista la comprueba el programa sobre cada orden (`segura` en `bot.py`), no el agente. `/lista` la enseña y `/lista licencias no` o `/lista recibir sí` apagan o encienden cada cosa; desde Telegram no se puede añadir nada que no esté en el programa. Todo lo demás (obras, mociones, decisiones, impuestos, pactos, cualquier `pulsa`) sigue esperando tu «Enviar». Te cuenta cada orden que manda con su resultado y, si una falla, vuelve solo a «propone». A lo que preguntas tú directamente no se aplica.
 
 | Nivel | Qué avisa |
 |---|---|
@@ -100,7 +100,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 `bot.py` escucha los mensajes de su bot y, cuando le escribes una pregunta, se la pasa a [Claude Code](https://code.claude.com) en modo no interactivo y te devuelve la respuesta.
 
-- **Dos bots.** El de juego (`CIVORIA_BOT_TOKEN`: un bot de @BotFather solo para esto; ábrelo y pulsa Iniciar) es al que escribes; el de avisos (`TELEGRAM_BOT_TOKEN`) solo envía (`tg` y `vigila`). Al de juego se le pregunta escribiendo sin más, y sus órdenes son `/revisa`, `/modo`, `/silencio`, `/notas`, `/recuerda` y `/olvida`; a un comando que no conoce contesta que no lo conoce. El agente recibe los avisos de las últimas 24 horas, así que puedes preguntarle por ellos.
+- **Dos bots.** El de juego (`CIVORIA_BOT_TOKEN`: un bot de @BotFather solo para esto; ábrelo y pulsa Iniciar) es al que escribes; el de avisos (`TELEGRAM_BOT_TOKEN`) solo envía (`tg` y `vigila`). Al de juego se le pregunta escribiendo sin más, y sus órdenes son `/revisa`, `/modo`, `/lista`, `/silencio`, `/notas`, `/recuerda` y `/olvida`; a un comando que no conoce contesta que no lo conoce. El agente recibe los avisos de las últimas 24 horas, así que puedes preguntarle por ellos.
 - **A quién atiende.** Solo al chat de `TELEGRAM_CHAT_ID`, de una pregunta en una. Solo un proceso puede leer los mensajes de un bot: no lo ejecutes en dos sitios con el mismo token.
 - **Qué puede hacer el agente.** Leer: `estado`, `snap`, `get`, `panel`, `decision` y `explora`, y los ficheros del proyecto salvo `.env` y `profile/`. No puede enviar órdenes al juego ni a Telegram, ni editar, ni usar la red. El chat del juego (texto libre de otros jugadores) no se le pasa.
 - **Capturas.** Puedes mandarle una captura de pantalla, con o sin texto: el agente la mira y se borra al contestar.

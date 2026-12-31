@@ -76,8 +76,9 @@ CADUCA = 1800  # segundos que una propuesta espera a que pulses «Enviar»
 ENCARGO = AQUI / "encargo.txt"  # lo que `civ.py vigila` ha visto que pide una decisión: se contesta con una propuesta
 MODOS = {"manual": "solo contesto cuando me escribes o usas /revisa; nada llega solo.",
          "propone": "tras cada aviso de la vigilancia te mando qué haría, y tú lo aceptas con el botón.",
-         "auto": "como «propone», pero envío sin preguntar lo de la lista corta (dar licencias y concesiones, y recibir a un grupo "
-                 "que no pide nada). Lo demás, con botón."}
+         "auto": "como «propone», pero envío sin preguntar lo que esté encendido en /lista. Lo demás, con botón."}
+LISTA = {"licencias": True, "recibir": True}  # qué puede ir sin botón en modo auto; `/lista` enciende o apaga cada cosa
+QUE = {"licencias": "dar licencias y concesiones", "recibir": "recibir a un grupo que no pide nada"}
 MODO = "propone"   # `/modo ...` lo cambia y se guarda en MEMO
 SILENCIO = True    # de noche los encargos esperan a las 8; `/silencio` lo cambia y se guarda en MEMO
 DESPIERTO = False  # `/revisa` lo enciende para que su encargo no espere a la mañana
@@ -103,7 +104,7 @@ def pregunta_de(texto):
     orden, _, resto = texto.strip().partition(" ")
     if not orden.startswith("/"):
         return texto.strip() or None
-    if orden.split("@")[0] in ("/revisa", "/modo", "/silencio", "/notas", "/olvida", "/recuerda"):  # en grupos llega como /modo@nombre_del_bot
+    if orden.split("@")[0] in ("/revisa", "/modo", "/lista", "/silencio", "/notas", "/olvida", "/recuerda"):  # en grupos llega como /modo@nombre_del_bot
         return f"{orden.split('@')[0][1:]} {resto.strip()}".strip()
     return None
 
@@ -195,9 +196,9 @@ def segura(orden, panel=vecinos):
         o = json.loads(orden)
     except ValueError:
         return False
-    if o.get("type") == "private-answer":  # dar una licencia o una concesión: entra dinero
+    if o.get("type") == "private-answer" and LISTA["licencias"]:  # dar una licencia o una concesión: entra dinero
         return set(o) == {"type", "id", "answer"} and o["answer"] == "yes"
-    if o.get("type") == "mayor-audience" and set(o) == {"type", "group"}:  # recibir a un grupo, solo si no va a pedir nada
+    if o.get("type") == "mayor-audience" and set(o) == {"type", "group"} and LISTA["recibir"]:  # recibir a un grupo, solo si no va a pedir nada
         grupo = GRUPOS.get(o["group"])
         return bool(grupo and re.search(rf"^{grupo}\n[^\n]*\nNo piden nada", panel(), re.M))
     return False
@@ -229,6 +230,14 @@ def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
     global SILENCIO, DESPIERTO, MODO
     orden, _, resto = pregunta.strip().partition(" ")
+    if orden.lower() == "lista":
+        cosa, _, valor = resto.lower().partition(" ")
+        if cosa in LISTA and valor in ("sí", "si", "no"):
+            LISTA[cosa] = valor != "no"
+        elif resto:
+            return "No te entiendo. Es `/lista licencias no`, `/lista recibir sí`…", pendiente
+        return ("En modo auto, sin botón:\n" + "\n".join(f"- {c}: **{'sí' if v else 'no'}** ({QUE[c]})" for c, v in LISTA.items()) +
+                ("" if resto else "\n\nPara cambiarlo: `/lista licencias no`, `/lista recibir sí`…")), pendiente
     if orden.lower() == "modo" and resto.lower() in ("", *MODOS):
         MODO = resto.lower() or MODO
         return f"Modo **{MODO}**: {MODOS[MODO]}" + ("" if resto else "\n\nPara cambiarlo: " + ", ".join(f"`/modo {m}`" for m in MODOS)), pendiente
@@ -352,6 +361,7 @@ def main():
         pendiente, HISTORIA[:] = memo["pendiente"] and tuple(memo["pendiente"]), [tuple(h) for h in memo["historia"]]
         offset, SILENCIO = memo.get("offset"), memo.get("silencio", True)
         MODO = memo["modo"] if memo.get("modo") in MODOS else MODO
+        LISTA.update({c: bool(v) for c, v in memo.get("lista", {}).items() if c in LISTA})
     except (OSError, ValueError, KeyError, TypeError):
         pass
     if offset is None:  # primera vez: no se contesta a lo que hubiera de antes
@@ -360,9 +370,10 @@ def main():
     tg(token, "setMyCommands", commands=json.dumps([  # el menú al teclear «/»
         {"command": "revisa", "description": "Mira ahora si hay algo que decidir y propón"},
         {"command": "modo", "description": "Dice el modo; con manual, propone o auto, lo cambia"},
+        {"command": "lista", "description": "Qué puede ir sin botón en modo auto, y cambiarlo"},
         {"command": "silencio", "description": "Dice si hay espera nocturna; con sí o no, la cambia"},
         {"command": "notas", "description": "Lo que tengo apuntado de ti"}]))
-    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO}, ensure_ascii=False))
+    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO, "lista": LISTA}, ensure_ascii=False))
 
     def contesta(pregunta, cabecera="", auto=False):
         nonlocal pendiente
@@ -404,7 +415,7 @@ def main():
                 continue  # otros chats, ni caso
             if pregunta is None:
                 if texto.startswith("/") and texto.split()[0] != "/start":  # que un comando mal escrito no se quede sin respuesta
-                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /revisa, /modo, /silencio y /notas; lo demás, escríbelo sin barra.")
+                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /revisa, /modo, /lista, /silencio y /notas; lo demás, escríbelo sin barra.")
                 continue
             global LATIDO
             LATIDO = lambda: tg(token, "sendChatAction", chat_id=chat, action="typing")
