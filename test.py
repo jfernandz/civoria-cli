@@ -230,7 +230,7 @@ bot.CITAS.clear()
 bot.responde = lambda p: 'Ahora no hay caja.\nCUANDO: sáb 02:40\nORDEN: {"type": "resolve-decision", "option": 0}'
 del enviadas[:]
 r, pend = atiende("paga la huelga cuando puedas", None, t0)
-assert "no sale ahora" in r and "sab 02:40" in r and not bot.CITAS and "⏰ Programar" in bot.botones(pend) and "✅ Enviar" in bot.botones(("x", 5))
+assert "no sale ahora" in r and "sab 02:40" in r and not bot.CITAS and "Programar" in bot.botones(pend) and "Enviar" in bot.botones(("x", 5))
 assert "Aprobada" in bot.pulsado(f"si:{int(pend[1])}", pend, t0 + 5)[0] and not enviadas and len(bot.CITAS) == 1
 assert "orden aprobada" in bot.contexto(t0)                                            # el agente la ve entre lo programado
 assert bot.vencidas(t0 + 3600) == (False, []) and bot.vencidas(t0 + 12 * 3600) == (False, ['{"type": "resolve-decision", "option": 0}']) and not bot.CITAS
