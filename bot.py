@@ -76,7 +76,12 @@ AVISO = (
     "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida. Tú solo hablas cuando el "
     "usuario escribe o llega un aviso: si algo hay que hacerlo a una hora (empezar una obra cuando llegue el dinero, "
     "contestar antes de un plazo), añade una línea `REVISA: HH:MM <qué mirar>` (o `REVISA: sáb HH:MM <qué mirar>`, con el día de la semana, hasta una "
-    "semana vista) y el programa te despertará entonces.\n\n")
+    "semana vista) y el programa te despertará entonces; `REVISA: quita <número>` anula una programada.\n\n"
+    "COMANDOS DEL BOT. El usuario tiene comandos, pero prefiere hablarte: si te pide con sus palabras lo que hace uno, "
+    "hazlo tú con tus líneas, sin mandarle a teclear. /recuerda = `NOTA:`; /olvida = `OLVIDA:`; /revisa HH:MM = `REVISA:`; "
+    "/notas y /revisa lista = cuéntale lo que ves abajo en las notas y en el estado del bot. Lo que no puedes cambiar tú, "
+    "porque son sus límites, es el modo, la lista del modo auto y el silencio nocturno: si te lo pide, dile el comando "
+    "exacto (`/modo auto`, `/lista licencias no`, `/silencio no`) y qué hace.\n\n")
 NOTAS = AQUI / "notas.md"  # memoria: una nota por línea. La escribe el programa, nunca el agente.
 HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios
 MEMO = AQUI / ".bot.json"  # la propuesta pendiente y HISTORIA, para que un reinicio (un despliegue) no las pierda
@@ -109,6 +114,7 @@ LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo»
 
 
 DIAS = "lunmarmiejueviesabdom"
+cuando = lambda t: DIAS[3 * time.localtime(t).tm_wday:][:3] + time.strftime(" %H:%M", time.localtime(t))  # «sab 22:30», sin depender del idioma del sistema
 CITAS = []  # [hora (epoch), motivo]: revisiones programadas con `/revisa HH:MM` o por el agente («REVISA:»); se guardan en MEMO
 
 
@@ -130,7 +136,7 @@ def cita(texto, ahora):
         t += 7 * 86400 * (t <= ahora)
     t += 86400 * (t <= ahora)  # esa hora ya pasó hoy: mañana
     CITAS.append([t, " ".join(motivo.split())[:300] or "mira si hay algo pendiente de decidir"])
-    return f"{time.strftime('%a %H:%M', time.localtime(t))}: {CITAS[-1][1]}"
+    return f"{cuando(t)}: {CITAS[-1][1]}"
 
 
 def vencidas(ahora):
@@ -178,6 +184,9 @@ def contexto(ahora):
     """Lo que el agente no recordaría: las notas guardadas y los intercambios del último medio día."""
     c = "".join(f"{i}. {n}\n" for i, n in enumerate(notas(), 1))  # numeradas: el agente borra con «OLVIDA: N»
     c = c and "Notas guardadas sobre el usuario y sus planes (tenlas en cuenta):\n" + c + "\n"
+    c += (f"Estado del bot: modo {MODO}; silencio nocturno {'sí' if SILENCIO else 'no'}; sin botón en modo auto: "
+          f"{', '.join(k for k, v in LISTA.items() if v) or 'nada'}. Revisiones programadas: "
+          + ("; ".join(f"{i}. {cuando(t)} {m}" for i, (t, m) in enumerate(sorted(CITAS), 1)) or "ninguna") + ".\n\n")
     alertas = AQUI / "alertas.jsonl"  # lo que `civ.py vigila` ha avisado por el otro bot
     if alertas.exists():
         ultimas = [a["texto"] for a in map(json.loads, alertas.read_text().splitlines()[-10:]) if ahora - a["t"] < 86400]
@@ -302,7 +311,7 @@ def atiende(pregunta, pendiente, ahora):
                 "Silencio nocturno **quitado**: las propuestas tras un aviso llegan a cualquier hora.") + (
                 "" if resto else "\n\nPara cambiarlo: `/silencio sí` o `/silencio no`"), pendiente
     if orden.lower() == "revisa" and resto == "lista":
-        return "\n".join(f"{time.strftime('%a %H:%M', time.localtime(t))}: {m}" for t, m in sorted(CITAS)) or "No hay revisiones programadas.", pendiente
+        return "\n".join(f"{cuando(t)}: {m}" for t, m in sorted(CITAS)) or "No hay revisiones programadas.", pendiente
     if orden.lower() == "revisa" and resto:
         c = cita(resto, ahora)
         return (f"Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo, o /revisa sáb HH:MM motivo. /revisa a secas mira ahora."), pendiente
@@ -328,7 +337,12 @@ def atiende(pregunta, pendiente, ahora):
         if fuera:
             texto += f"\n\nHe borrado la nota {n}, que ya no vale: {fuera}"
     for l in lineas:
-        if l.startswith("REVISA:") and (c := cita(l[7:], ahora)):
+        quita = l[7:].split() if l.startswith("REVISA:") else []
+        if quita[:1] == ["quita"] and quita[1:2] and quita[1].isdigit() and 1 <= int(quita[1]) <= len(CITAS):
+            fuera = sorted(CITAS)[int(quita[1]) - 1]  # el número que vio en el estado del bot
+            CITAS.remove(fuera)
+            texto += f"\n\nAnulada la revisión: {fuera[1]}"
+        elif quita and (c := cita(l[7:], ahora)):
             texto += f"\n\nVolveré a mirarlo · {c}"
         if l.startswith("CONSULTA:"):
             CONSULTA = True
