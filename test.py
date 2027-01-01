@@ -214,6 +214,10 @@ t0 = time.mktime((2027, 1, 1, 15, 0, 0, 0, 0, -1))
 assert "21:05: empezar el polideportivo" in atiende("revisa 21:05 empezar el  polideportivo", None, t0)[0] and "HH:MM" in atiende("revisa luego", None, t0)[0]
 bot.responde = lambda p: "Aún no llega.\nREVISA: 09:40 pagar la huelga"
 assert "Volveré a mirarlo" in atiende("¿y la huelga?", None, t0)[0] and [round((c[0] - t0) / 60) for c in bot.CITAS] == [365, 1120]  # hoy y mañana
+assert "22:30: plantarse" in atiende("revisa sábado 22:30 plantarse", None, t0)[0] and round((bot.CITAS.pop()[0] - t0) / 60) == 1440 + 450  # t0 es viernes
+assert "15:00" in atiende("revisa vie 15:00", None, t0)[0] and bot.CITAS.pop()[0] - t0 == 7 * 86400   # esa hora de hoy ya pasó: el viernes que viene
+assert bot.cita("unm 10:00", t0) is None
+assert atiende("revisa lista", None, t0)[0].count("\n") == 1
 assert not bot.vencidas(t0 + 3600) and not bot.ENCARGO.exists()
 assert bot.vencidas(t0 + 7 * 3600) and len(bot.CITAS) == 1 and "empezar el polideportivo" in bot.encargo(12)
 bot.CITAS.clear()

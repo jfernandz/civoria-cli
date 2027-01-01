@@ -75,8 +75,8 @@ AVISO = (
     "fecha pasó o el usuario ha cambiado de idea), bórrala con una línea `OLVIDA: <número de la nota>`; si la sustituyes, "
     "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida. Tú solo hablas cuando el "
     "usuario escribe o llega un aviso: si algo hay que hacerlo a una hora (empezar una obra cuando llegue el dinero, "
-    "contestar antes de un plazo), añade una línea `REVISA: HH:MM <qué mirar>` y el programa te despertará entonces "
-    "(como mucho a 24 h vista; si es más tarde, vuelve a ponerla en esa revisión).\n\n")
+    "contestar antes de un plazo), añade una línea `REVISA: HH:MM <qué mirar>` (o `REVISA: sáb HH:MM <qué mirar>`, con el día de la semana, hasta una "
+    "semana vista) y el programa te despertará entonces.\n\n")
 NOTAS = AQUI / "notas.md"  # memoria: una nota por línea. La escribe el programa, nunca el agente.
 HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios
 MEMO = AQUI / ".bot.json"  # la propuesta pendiente y HISTORIA, para que un reinicio (un despliegue) no las pierda
@@ -108,18 +108,26 @@ PASO = 4  # segundos entre latidos
 LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo» mientras el agente trabaja
 
 
+DIAS = "lunmarmiejueviesabdom"
 CITAS = []  # [hora (epoch), motivo]: revisiones programadas con `/revisa HH:MM` o por el agente («REVISA:»); se guardan en MEMO
 
 
 def cita(texto, ahora):
-    """Programa una revisión a partir de «HH:MM motivo». Devuelve cómo ha quedado, o None si no empieza por una hora."""
-    # shortcut: solo hora y minuto, así que como mucho a 24 h vista; si hace falta más lejos, añadir el día
+    """Programa una revisión a partir de «[día] HH:MM motivo» (día de la semana: sáb, domingo…). Devuelve cómo queda, o None."""
+    # shortcut: como mucho a una semana vista (día de la semana, no fecha); si hace falta más lejos, aceptar fechas
     hora, _, motivo = texto.strip().partition(" ")
+    dia = DIAS.find(hora[:3].lower().translate(str.maketrans("áé", "ae"))) if len(hora) >= 3 and hora.isalpha() else -1
+    dia = dia // 3 if dia % 3 == 0 else -1  # «unm» también está dentro de la cadena, pero no es un día
+    if dia >= 0:
+        hora, _, motivo = motivo.strip().partition(" ")
     try:
         h = time.strptime(hora, "%H:%M")
     except ValueError:
         return None
     t = time.mktime((*time.localtime(ahora)[:3], h.tm_hour, h.tm_min, 0, 0, 0, -1))
+    if dia >= 0:
+        t += 86400 * ((dia - time.localtime(ahora).tm_wday) % 7)
+        t += 7 * 86400 * (t <= ahora)
     t += 86400 * (t <= ahora)  # esa hora ya pasó hoy: mañana
     CITAS.append([t, " ".join(motivo.split())[:300] or "mira si hay algo pendiente de decidir"])
     return f"{time.strftime('%a %H:%M', time.localtime(t))}: {CITAS[-1][1]}"
@@ -293,9 +301,11 @@ def atiende(pregunta, pendiente, ahora):
         return ("Silencio nocturno **puesto**: las propuestas tras un aviso esperan a las 08:00." if SILENCIO else
                 "Silencio nocturno **quitado**: las propuestas tras un aviso llegan a cualquier hora.") + (
                 "" if resto else "\n\nPara cambiarlo: `/silencio sí` o `/silencio no`"), pendiente
+    if orden.lower() == "revisa" and resto == "lista":
+        return "\n".join(f"{time.strftime('%a %H:%M', time.localtime(t))}: {m}" for t, m in sorted(CITAS)) or "No hay revisiones programadas.", pendiente
     if orden.lower() == "revisa" and resto:
         c = cita(resto, ahora)
-        return (f"Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo. /revisa a secas mira ahora."), pendiente
+        return (f"Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo, o /revisa sáb HH:MM motivo. /revisa a secas mira ahora."), pendiente
     if orden.lower() == "revisa" and not resto:
         with open(ENCARGO, "a") as f:
             f.write("- Revisión pedida por el usuario: mira si ahora mismo hay algo pendiente de decidir en la partida.\n")
