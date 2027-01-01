@@ -83,7 +83,7 @@ Después, pregunta lo que quieras a tu agente. La ventana tiene que seguir abier
 
 **Sin comandos.** El agente conoce los comandos y el estado del bot (modo, silencio, lista, revisiones programadas): si le pides con tus palabras que apunte algo, que borre una nota o que te avise a una hora, lo hace él y te lo confirma. Solo el modo, la lista y el silencio se cambian por comando, porque son tus límites; si se lo pides, te dice cuál.
 
-**Órdenes para más tarde.** Si algo no puede enviarse ahora pero sí a una hora sabida (falta caja hasta el próximo cobro), el agente lo propone «para más tarde»: la apruebas ahora con el botón y el programa la envía a esa hora y te cuenta el resultado. Si falla no se reintenta. Sale en `/revisa lista` y se anula pidiéndoselo.
+**Órdenes para más tarde.** Si algo no puede enviarse ahora pero sí a una hora sabida (falta caja hasta el próximo cobro), el agente lo propone «para más tarde»: la apruebas ahora con el botón (que entonces dice «⏰ Programar») y el programa la envía a esa hora y te cuenta el resultado. Si falla no se reintenta. Sale en `/revisa lista` y se anula pidiéndoselo.
 
 **Revisiones a una hora.** `/revisa 21:05 empezar el polideportivo` hace que el bot mire la partida a esa hora; con el día delante (`/revisa sáb 22:30 …`) llega hasta una semana vista, y `/revisa lista` enseña las programadas y te proponga; el agente también se las pone solo cuando algo depende de una hora, y te lo dice («Volveré a mirarlo · …»). No esperan a las 8 ni se descartan en modo manual.
 

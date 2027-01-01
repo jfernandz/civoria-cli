@@ -362,7 +362,7 @@ def atiende(pregunta, pendiente, ahora):
     luego = [l[7:] for l in lineas if l.startswith("CUANDO:")]
     if luego and (c := cita(luego[0] + " orden aprobada: " + orden.replace("\n", " · "), ahora, orden)):
         APLAZA = (int(ahora), CITAS.pop())  # aún no está aprobada: se programa al pulsar el botón
-        return f"{texto}\n\nPropuesta para más tarde: {orden}\nSi pulsas «Enviar», no sale ahora: la envío yo el {cuando(APLAZA[1][0])} y te cuento el resultado.", (orden, ahora)
+        return f"{texto}\n\nPropuesta para más tarde: {orden}\nSi pulsas «Programar», no sale ahora: la envío yo el {cuando(APLAZA[1][0])} y te cuento el resultado.", (orden, ahora)
     varias = orden.count("\n")
     lista = "\n".join(f"{i}. `{o}`" for i, o in enumerate(orden.split("\n"), 1)) if varias else orden
     return (f"{texto}\n\nPropuesta:{chr(10) if varias else ' '}{lista}\nPulsa «Enviar» para "
@@ -372,7 +372,8 @@ def atiende(pregunta, pendiente, ahora):
 def botones(pendiente):
     """Teclado de Telegram para una propuesta. Llevan su hora: un botón de una propuesta vieja no envía la actual."""
     sello = int(pendiente[1])
-    return json.dumps({"inline_keyboard": [[{"text": "✅ Enviar", "callback_data": f"si:{sello}"},
+    si = "⏰ Programar" if APLAZA and APLAZA[0] == sello else "✅ Enviar"  # para más tarde: el botón dice lo que hace
+    return json.dumps({"inline_keyboard": [[{"text": si, "callback_data": f"si:{sello}"},
                                              {"text": "✖ Cancelar", "callback_data": f"no:{sello}"}]]})
 
 
