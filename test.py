@@ -220,12 +220,22 @@ assert bot.cita("unm 10:00", t0) is None
 assert atiende("revisa lista", None, t0)[0].count("\n") == 1
 assert "modo " in bot.contexto(t0) and "1. vie 21:05 empezar el polideportivo" in bot.contexto(t0)   # el agente ve el estado del bot
 bot.responde = lambda p: "Hecho.\nREVISA: quita 2"
-assert "Anulada la revisión: pagar la huelga" in atiende("quita lo de la huelga", None, t0)[0] and len(bot.CITAS) == 1
+assert "Anulado lo programado: pagar la huelga" in atiende("quita lo de la huelga", None, t0)[0] and len(bot.CITAS) == 1
 bot.responde = lambda p: "Aún no llega.\nREVISA: 09:40 pagar la huelga"
 atiende("ponla otra vez", None, t0)
-assert not bot.vencidas(t0 + 3600) and not bot.ENCARGO.exists()
-assert bot.vencidas(t0 + 7 * 3600) and len(bot.CITAS) == 1 and "empezar el polideportivo" in bot.encargo(12)
+assert bot.vencidas(t0 + 3600) == (False, []) and not bot.ENCARGO.exists()
+assert bot.vencidas(t0 + 7 * 3600) == (True, []) and len(bot.CITAS) == 1 and "empezar el polideportivo" in bot.encargo(12)
 bot.CITAS.clear()
+# Orden para más tarde: se aprueba ahora con el botón y el programa la envía a su hora
+bot.responde = lambda p: 'Ahora no hay caja.\nCUANDO: sáb 02:40\nORDEN: {"type": "resolve-decision", "option": 0}'
+del enviadas[:]
+r, pend = atiende("paga la huelga cuando puedas", None, t0)
+assert "no sale ahora" in r and "sab 02:40" in r and not bot.CITAS
+assert "Aprobada" in bot.pulsado(f"si:{int(pend[1])}", pend, t0 + 5)[0] and not enviadas and len(bot.CITAS) == 1
+assert "orden aprobada" in bot.contexto(t0)                                            # el agente la ve entre lo programado
+assert bot.vencidas(t0 + 3600) == (False, []) and bot.vencidas(t0 + 12 * 3600) == (False, ['{"type": "resolve-decision", "option": 0}']) and not bot.CITAS
+r, pend = atiende("paga la huelga cuando puedas", None, t0)
+assert bot.pulsado(f"no:{int(pend[1])}", pend, t0 + 5)[0] == "Cancelada." and not bot.CITAS   # sin botón no se programa nada
 # Modo automático: la lista blanca la decide el programa
 panel = lambda: "Familias\nHumor 59 · +1 de popularidad\nPiden más deporte: un polideportivo\nMayores\nHumor 73 · +1 de popularidad\nNo piden nada: la sanidad ya llega\n"
 lic, may, fam = '{"type": "private-answer", "id": "pv1", "answer": "yes"}', '{"type": "mayor-audience", "group": "seniors"}', '{"type": "mayor-audience", "group": "families"}'

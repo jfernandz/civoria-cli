@@ -60,6 +60,10 @@ AVISO = (
     "disyuntiva real que el usuario querría decidir (p. ej. licencia completa o con condiciones cuando la satisfacción "
     "o el medio ambiente van justos o se vota pronto, o algo que choque con sus notas), añade una línea "
     "`CONSULTA: <motivo corto>` y entonces nada se enviará sin su botón.\n"
+    "- Si la orden no puede enviarse ahora pero sí a una hora sabida (falta caja hasta el próximo cobro, un plazo), añade "
+    "`CUANDO: HH:MM` (o `CUANDO: sáb HH:MM`), unos minutos después de lo que se espera: el usuario la aprueba ahora con el "
+    "botón y el programa la envía a esa hora y le cuenta el resultado. Si entonces falla no se reintenta, así que pon "
+    "también un `REVISA:` algo más tarde para comprobarlo.\n"
     "- Con orden en COMANDOS.md: su JSON, p. ej. `ORDEN: {\"type\": \"set-tax\", \"level\": 0}`. Las decisiones, siempre con "
     "`resolve-decision` y el número de `option` que da `decision`.\n"
     "- Sin orden conocida: pulsar en pantalla, `ORDEN: {\"panel\": [\"Política\", \"Pleno\"], \"pulsa\": [{\"texto\": \"Aceptar\", "
@@ -76,7 +80,7 @@ AVISO = (
     "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida. Tú solo hablas cuando el "
     "usuario escribe o llega un aviso: si algo hay que hacerlo a una hora (empezar una obra cuando llegue el dinero, "
     "contestar antes de un plazo), añade una línea `REVISA: HH:MM <qué mirar>` (o `REVISA: sáb HH:MM <qué mirar>`, con el día de la semana, hasta una "
-    "semana vista) y el programa te despertará entonces; `REVISA: quita <número>` anula una programada.\n\n"
+    "semana vista) y el programa te despertará entonces; `REVISA: quita <número>` anula una revisión o una orden programada.\n\n"
     "COMANDOS DEL BOT. El usuario tiene comandos, pero prefiere hablarte: si te pide con sus palabras lo que hace uno, "
     "hazlo tú con tus líneas, sin mandarle a teclear. /recuerda = `NOTA:`; /olvida = `OLVIDA:`; /revisa HH:MM = `REVISA:`; "
     "/notas y /revisa lista = cuéntale lo que ves abajo en las notas y en el estado del bot. Lo que no puedes cambiar tú, "
@@ -118,7 +122,10 @@ cuando = lambda t: DIAS[3 * time.localtime(t).tm_wday:][:3] + time.strftime(" %H
 CITAS = []  # [hora (epoch), motivo]: revisiones programadas con `/revisa HH:MM` o por el agente («REVISA:»); se guardan en MEMO
 
 
-def cita(texto, ahora):
+APLAZA = None  # (sello de la propuesta, hora): el agente puso «CUANDO:»; con tu botón no se envía ya, se programa
+
+
+def cita(texto, ahora, orden=None):
     """Programa una revisión a partir de «[día] HH:MM motivo» (día de la semana: sáb, domingo…). Devuelve cómo queda, o None."""
     # shortcut: como mucho a una semana vista (día de la semana, no fecha); si hace falta más lejos, aceptar fechas
     hora, _, motivo = texto.strip().partition(" ")
@@ -135,18 +142,19 @@ def cita(texto, ahora):
         t += 86400 * ((dia - time.localtime(ahora).tm_wday) % 7)
         t += 7 * 86400 * (t <= ahora)
     t += 86400 * (t <= ahora)  # esa hora ya pasó hoy: mañana
-    CITAS.append([t, " ".join(motivo.split())[:300] or "mira si hay algo pendiente de decidir"])
+    CITAS.append([t, " ".join(motivo.split())[:300] or "mira si hay algo pendiente de decidir"] + ([orden] if orden else []))
     return f"{cuando(t)}: {CITAS[-1][1]}"
 
 
 def vencidas(ahora):
-    """Pasa a encargo las revisiones cuya hora ha llegado. True si había alguna."""
+    """Lo programado cuya hora ha llegado: las revisiones pasan a encargo. Devuelve (había revisiones, órdenes aprobadas que toca enviar)."""
     ya = [c for c in CITAS if c[0] <= ahora]
-    if ya:
-        CITAS[:] = [c for c in CITAS if c[0] > ahora]
+    CITAS[:] = [c for c in CITAS if c[0] > ahora]
+    revisiones = [c[1] for c in ya if len(c) < 3]
+    if revisiones:
         with open(ENCARGO, "a") as f:
-            f.write("".join(f"- Revisión programada para esta hora: {m}\n" for _, m in ya))
-    return bool(ya)
+            f.write("".join(f"- Revisión programada para esta hora: {m}\n" for m in revisiones))
+    return bool(revisiones), [c[2] for c in ya if len(c) > 2]
 
 
 def pregunta_de(texto):
@@ -186,7 +194,7 @@ def contexto(ahora):
     c = c and "Notas guardadas sobre el usuario y sus planes (tenlas en cuenta):\n" + c + "\n"
     c += (f"Estado del bot: modo {MODO}; silencio nocturno {'sí' if SILENCIO else 'no'}; sin botón en modo auto: "
           f"{', '.join(k for k, v in LISTA.items() if v) or 'nada'}. Revisiones programadas: "
-          + ("; ".join(f"{i}. {cuando(t)} {m}" for i, (t, m) in enumerate(sorted(CITAS), 1)) or "ninguna") + ".\n\n")
+          + ("; ".join(f"{i}. {cuando(t)} {m}" for i, (t, m, *_) in enumerate(sorted(CITAS, key=lambda c: c[0]), 1)) or "ninguna") + ".\n\n")
     alertas = AQUI / "alertas.jsonl"  # lo que `civ.py vigila` ha avisado por el otro bot
     if alertas.exists():
         ultimas = [a["texto"] for a in map(json.loads, alertas.read_text().splitlines()[-10:]) if ahora - a["t"] < 86400]
@@ -291,7 +299,7 @@ def automatico(pendiente, ahora):
 
 def atiende(pregunta, pendiente, ahora):
     """Devuelve (respuesta, nueva propuesta pendiente). pendiente es (orden, hora) o None."""
-    global SILENCIO, DESPIERTO, MODO, CONSULTA
+    global SILENCIO, DESPIERTO, MODO, CONSULTA, APLAZA
     CONSULTA = False
     orden, _, resto = pregunta.strip().partition(" ")
     if orden.lower() == "lista":
@@ -311,7 +319,7 @@ def atiende(pregunta, pendiente, ahora):
                 "Silencio nocturno **quitado**: las propuestas tras un aviso llegan a cualquier hora.") + (
                 "" if resto else "\n\nPara cambiarlo: `/silencio sí` o `/silencio no`"), pendiente
     if orden.lower() == "revisa" and resto == "lista":
-        return "\n".join(f"{cuando(t)}: {m}" for t, m in sorted(CITAS)) or "No hay revisiones programadas.", pendiente
+        return "\n".join(f"{cuando(t)}: {m}" for t, m, *_ in sorted(CITAS, key=lambda c: c[0])) or "No hay nada programado.", pendiente
     if orden.lower() == "revisa" and resto:
         c = cita(resto, ahora)
         return (f"Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo, o /revisa sáb HH:MM motivo. /revisa a secas mira ahora."), pendiente
@@ -328,7 +336,7 @@ def atiende(pregunta, pendiente, ahora):
         fuera = olvida(int(resto)) if resto.isdigit() else None
         return (f"Olvidado: {fuera}" if fuera else "Di qué nota: /olvida N (mira los números con /notas)."), pendiente
     lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
-    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:", "REVISA:"))))
+    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:", "REVISA:", "CUANDO:"))))
     HISTORIA.append((ahora, pregunta, texto[:600]))
     del HISTORIA[:-8]
     borrar = {int(l[7:]) for l in lineas if l.startswith("OLVIDA:") and l[7:].strip().isdigit()}
@@ -339,9 +347,9 @@ def atiende(pregunta, pendiente, ahora):
     for l in lineas:
         quita = l[7:].split() if l.startswith("REVISA:") else []
         if quita[:1] == ["quita"] and quita[1:2] and quita[1].isdigit() and 1 <= int(quita[1]) <= len(CITAS):
-            fuera = sorted(CITAS)[int(quita[1]) - 1]  # el número que vio en el estado del bot
+            fuera = sorted(CITAS, key=lambda c: c[0])[int(quita[1]) - 1]  # el número que vio en el estado del bot
             CITAS.remove(fuera)
-            texto += f"\n\nAnulada la revisión: {fuera[1]}"
+            texto += f"\n\nAnulado lo programado: {fuera[1]}"
         elif quita and (c := cita(l[7:], ahora)):
             texto += f"\n\nVolveré a mirarlo · {c}"
         if l.startswith("CONSULTA:"):
@@ -351,6 +359,10 @@ def atiende(pregunta, pendiente, ahora):
             texto += f"\n\nAnotado: {anota(l[5:])}\n(/notas para verlas, /olvida N para borrar una)"
     if not orden:
         return texto, None
+    luego = [l[7:] for l in lineas if l.startswith("CUANDO:")]
+    if luego and (c := cita(luego[0] + " orden aprobada: " + orden.replace("\n", " · "), ahora, orden)):
+        APLAZA = (int(ahora), CITAS.pop())  # aún no está aprobada: se programa al pulsar el botón
+        return f"{texto}\n\nPropuesta para más tarde: {orden}\nSi pulsas «Enviar», no sale ahora: la envío yo el {cuando(APLAZA[1][0])} y te cuento el resultado.", (orden, ahora)
     varias = orden.count("\n")
     lista = "\n".join(f"{i}. `{o}`" for i, o in enumerate(orden.split("\n"), 1)) if varias else orden
     return (f"{texto}\n\nPropuesta:{chr(10) if varias else ' '}{lista}\nPulsa «Enviar» para "
@@ -364,6 +376,19 @@ def botones(pendiente):
                                              {"text": "✖ Cancelar", "callback_data": f"no:{sello}"}]]})
 
 
+def manda(propuesta):
+    """Envía las órdenes de una propuesta aprobada, en orden, y se para en la primera que el juego no acepte."""
+    ordenes, hechas = propuesta.split("\n"), []
+    for o in ordenes:
+        hechas.append(ejecuta(o))
+        if not hechas[-1].startswith(("Hecho.", "Pulsado", "Elegido")):
+            break
+    r = "\n\n".join(hechas) if len(ordenes) == 1 else "\n\n".join(f"{i}. {o}\n{h}" for i, (o, h) in enumerate(zip(ordenes, hechas), 1))
+    if len(hechas) < len(ordenes):
+        r += f"\n\nMe paro ahí: las {len(ordenes) - len(hechas)} siguientes no se han enviado."
+    return r
+
+
 def pulsado(dato, pendiente, ahora):
     """Respuesta a un botón. Solo así se envía una orden: lo que escribas, aunque sea «sí», va al agente."""
     accion, _, sello = dato.partition(":")
@@ -375,14 +400,11 @@ def pulsado(dato, pendiente, ahora):
     if accion != "si":
         HISTORIA.append((ahora, f"(cancela la propuesta {pendiente[0]})", "Cancelada."))
         return "Cancelada.", None
-    ordenes, hechas = pendiente[0].split("\n"), []
-    for o in ordenes:  # en orden, y se para en la primera que el juego no acepte
-        hechas.append(ejecuta(o))
-        if not hechas[-1].startswith(("Hecho.", "Pulsado", "Elegido")):
-            break
-    r = "\n\n".join(hechas) if len(ordenes) == 1 else "\n\n".join(f"{i}. {o}\n{h}" for i, (o, h) in enumerate(zip(ordenes, hechas), 1))
-    if len(hechas) < len(ordenes):
-        r += f"\n\nMe paro ahí: las {len(ordenes) - len(hechas)} siguientes no se han enviado."
+    if APLAZA and APLAZA[0] == int(pendiente[1]):
+        CITAS.append(APLAZA[1])
+        HISTORIA.append((ahora, f"sí (aprobada para el {cuando(APLAZA[1][0])}: {pendiente[0]})", "Programada."))
+        return f"Aprobada. La envío el {cuando(APLAZA[1][0])} y te cuento el resultado. Si cambias de idea, dime que la anule.", None
+    r = manda(pendiente[0])
     if config().get("CIVORIA_SESSION"):  # servidor: mientras lees el resultado, deja leídos los paneles para la pregunta siguiente
         subprocess.Popen([sys.executable, "civ.py", "panel", *PANELES.split()], cwd=AQUI, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     HISTORIA.append((ahora, f"sí (enviada {pendiente[0]})", r[:600]))
@@ -432,7 +454,7 @@ def tg(token, metodo, **params):
 
 
 def main():
-    global SILENCIO, DESPIERTO, MODO
+    global SILENCIO, DESPIERTO, MODO, APLAZA
     conf = config()
     token, chat = conf["CIVORIA_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]  # su propio bot: el de avisos (TELEGRAM_BOT_TOKEN) solo envía
     pendiente, offset = None, None
@@ -443,6 +465,7 @@ def main():
         MODO = memo["modo"] if memo.get("modo") in MODOS else MODO
         LISTA.update({c: bool(v) for c, v in memo.get("lista", {}).items() if c in LISTA})
         CITAS[:] = memo.get("citas", [])
+        APLAZA = memo.get("aplaza")  # sin esto, tras un reinicio el botón enviaría ya lo que era para más tarde
     except (OSError, ValueError, KeyError, TypeError):
         pass
     if offset is None:  # primera vez: no se contesta a lo que hubiera de antes
@@ -454,14 +477,14 @@ def main():
         {"command": "lista", "description": "Qué puede ir sin botón en modo auto, y cambiarlo"},
         {"command": "silencio", "description": "Dice si hay espera nocturna; con sí o no, la cambia"},
         {"command": "notas", "description": "Lo que tengo apuntado de ti"}]))
-    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO, "lista": LISTA, "citas": CITAS}, ensure_ascii=False))
+    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO, "lista": LISTA, "citas": CITAS, "aplaza": APLAZA}, ensure_ascii=False))
 
     def contesta(pregunta, cabecera="", auto=False):
         nonlocal pendiente
         t0, antes = time.time(), pendiente
         r, pendiente = atiende(pregunta, pendiente, t0)
         r = cabecera + r
-        if auto and not CONSULTA and pendiente and pendiente is not antes:
+        if auto and not CONSULTA and pendiente and pendiente is not antes and not (APLAZA and APLAZA[0] == int(pendiente[1])):
             hecho, pendiente = automatico(pendiente, t0)
             if hecho:  # fuera el «Propuesta: … Pulsa Enviar» original: ya no describe lo que queda por confirmar
                 r = r.rsplit("\n\nPropuesta:", 1)[0] + hecho
@@ -510,7 +533,14 @@ def main():
             finally:
                 if captura:
                     (AQUI / captura).unlink(missing_ok=True)
-        DESPIERTO = vencidas(time.time()) or DESPIERTO  # una revisión programada no espera a las 8 ni se descarta en manual
+        toca, aprobadas = vencidas(time.time())
+        DESPIERTO = toca or DESPIERTO  # una revisión programada no espera a las 8 ni se descarta en manual
+        for o in aprobadas:  # las aprobaste con el botón para esta hora
+            guarda()  # antes de enviar: si el bot cae a medias, no se repite al reiniciar
+            r = manda(o)
+            print(f"> [orden programada {o}]\n{r}\n", flush=True)
+            HISTORIA.append((time.time(), f"(orden programada y aprobada antes: {o})", r[:600]))
+            envia(token, chat, f"Orden programada · {o}\n\n{r}"[:4000])
         if MODO == "manual" and not DESPIERTO:
             ENCARGO.unlink(missing_ok=True)  # en manual nada llega solo: lo que deje la vigilancia se descarta
         e = encargo(time.localtime().tm_hour if SILENCIO and not DESPIERTO else 12)
