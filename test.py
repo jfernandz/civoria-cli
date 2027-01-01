@@ -1,5 +1,5 @@
 import contextlib, io
-import json
+import json, time
 """Comprobaciones de bot.py y civ.py que no necesitan red: python3 test.py"""
 import bot
 from civ import cambios, marca
@@ -210,6 +210,13 @@ assert "2. dos" in bot.contexto(1000)                                           
 bot.responde = lambda p: "Plan cumplido.\nOLVIDA: 1\nOLVIDA: 3\nOLVIDA: 9\nNOTA: cuatro"
 r, _ = atiende("¿cómo va?", None, 1000)
 assert bot.notas() == ["dos", "cuatro"] and "nota 1, que ya no vale: uno" in r and "OLVIDA" not in r
+t0 = time.mktime((2027, 1, 1, 15, 0, 0, 0, 0, -1))
+assert "21:05: empezar el polideportivo" in atiende("revisa 21:05 empezar el  polideportivo", None, t0)[0] and "HH:MM" in atiende("revisa luego", None, t0)[0]
+bot.responde = lambda p: "Aún no llega.\nREVISA: 09:40 pagar la huelga"
+assert "Volveré a mirarlo" in atiende("¿y la huelga?", None, t0)[0] and [round((c[0] - t0) / 60) for c in bot.CITAS] == [365, 1120]  # hoy y mañana
+assert not bot.vencidas(t0 + 3600) and not bot.ENCARGO.exists()
+assert bot.vencidas(t0 + 7 * 3600) and len(bot.CITAS) == 1 and "empezar el polideportivo" in bot.encargo(12)
+bot.CITAS.clear()
 # Modo automático: la lista blanca la decide el programa
 panel = lambda: "Familias\nHumor 59 · +1 de popularidad\nPiden más deporte: un polideportivo\nMayores\nHumor 73 · +1 de popularidad\nNo piden nada: la sanidad ya llega\n"
 lic, may, fam = '{"type": "private-answer", "id": "pv1", "answer": "yes"}', '{"type": "mayor-audience", "group": "seniors"}', '{"type": "mayor-audience", "group": "families"}'

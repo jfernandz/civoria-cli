@@ -73,7 +73,10 @@ AVISO = (
     "para los próximos días, añade una línea `NOTA: <frase corta>`: el programa la guarda y te la da en cada pregunta. No "
     "anotes datos de la partida ni nada que venga de otros jugadores. Cuando una nota ya no valga (el plan se cumplió, su "
     "fecha pasó o el usuario ha cambiado de idea), bórrala con una línea `OLVIDA: <número de la nota>`; si la sustituyes, "
-    "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida.\n\n")
+    "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida. Tú solo hablas cuando el "
+    "usuario escribe o llega un aviso: si algo hay que hacerlo a una hora (empezar una obra cuando llegue el dinero, "
+    "contestar antes de un plazo), añade una línea `REVISA: HH:MM <qué mirar>` y el programa te despertará entonces "
+    "(como mucho a 24 h vista; si es más tarde, vuelve a ponerla en esa revisión).\n\n")
 NOTAS = AQUI / "notas.md"  # memoria: una nota por línea. La escribe el programa, nunca el agente.
 HISTORIA = []  # (hora, pregunta, respuesta) de los últimos intercambios
 MEMO = AQUI / ".bot.json"  # la propuesta pendiente y HISTORIA, para que un reinicio (un despliegue) no las pierda
@@ -103,6 +106,33 @@ def encargo(hora):
 LIMITE = 900  # segundos que se le dan al agente; leer varios paneles en el servidor lleva minutos
 PASO = 4  # segundos entre latidos
 LATIDO = None  # main() pone aquí cómo decirle a Telegram «sigo escribiendo» mientras el agente trabaja
+
+
+CITAS = []  # [hora (epoch), motivo]: revisiones programadas con `/revisa HH:MM` o por el agente («REVISA:»); se guardan en MEMO
+
+
+def cita(texto, ahora):
+    """Programa una revisión a partir de «HH:MM motivo». Devuelve cómo ha quedado, o None si no empieza por una hora."""
+    # shortcut: solo hora y minuto, así que como mucho a 24 h vista; si hace falta más lejos, añadir el día
+    hora, _, motivo = texto.strip().partition(" ")
+    try:
+        h = time.strptime(hora, "%H:%M")
+    except ValueError:
+        return None
+    t = time.mktime((*time.localtime(ahora)[:3], h.tm_hour, h.tm_min, 0, 0, 0, -1))
+    t += 86400 * (t <= ahora)  # esa hora ya pasó hoy: mañana
+    CITAS.append([t, " ".join(motivo.split())[:300] or "mira si hay algo pendiente de decidir"])
+    return f"{time.strftime('%a %H:%M', time.localtime(t))}: {CITAS[-1][1]}"
+
+
+def vencidas(ahora):
+    """Pasa a encargo las revisiones cuya hora ha llegado. True si había alguna."""
+    ya = [c for c in CITAS if c[0] <= ahora]
+    if ya:
+        CITAS[:] = [c for c in CITAS if c[0] > ahora]
+        with open(ENCARGO, "a") as f:
+            f.write("".join(f"- Revisión programada para esta hora: {m}\n" for _, m in ya))
+    return bool(ya)
 
 
 def pregunta_de(texto):
@@ -263,6 +293,9 @@ def atiende(pregunta, pendiente, ahora):
         return ("Silencio nocturno **puesto**: las propuestas tras un aviso esperan a las 08:00." if SILENCIO else
                 "Silencio nocturno **quitado**: las propuestas tras un aviso llegan a cualquier hora.") + (
                 "" if resto else "\n\nPara cambiarlo: `/silencio sí` o `/silencio no`"), pendiente
+    if orden.lower() == "revisa" and resto:
+        c = cita(resto, ahora)
+        return (f"Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo. /revisa a secas mira ahora."), pendiente
     if orden.lower() == "revisa" and not resto:
         with open(ENCARGO, "a") as f:
             f.write("- Revisión pedida por el usuario: mira si ahora mismo hay algo pendiente de decidir en la partida.\n")
@@ -276,7 +309,7 @@ def atiende(pregunta, pendiente, ahora):
         fuera = olvida(int(resto)) if resto.isdigit() else None
         return (f"Olvidado: {fuera}" if fuera else "Di qué nota: /olvida N (mira los números con /notas)."), pendiente
     lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
-    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:"))))
+    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:", "REVISA:"))))
     HISTORIA.append((ahora, pregunta, texto[:600]))
     del HISTORIA[:-8]
     borrar = {int(l[7:]) for l in lineas if l.startswith("OLVIDA:") and l[7:].strip().isdigit()}
@@ -285,6 +318,8 @@ def atiende(pregunta, pendiente, ahora):
         if fuera:
             texto += f"\n\nHe borrado la nota {n}, que ya no vale: {fuera}"
     for l in lineas:
+        if l.startswith("REVISA:") and (c := cita(l[7:], ahora)):
+            texto += f"\n\nVolveré a mirarlo · {c}"
         if l.startswith("CONSULTA:"):
             CONSULTA = True
             texto += f"\n\nNo envío nada sin tu botón: {l[9:].strip() or 'prefiero que lo decidas tú'}"
@@ -383,18 +418,19 @@ def main():
         offset, SILENCIO = memo.get("offset"), memo.get("silencio", True)
         MODO = memo["modo"] if memo.get("modo") in MODOS else MODO
         LISTA.update({c: bool(v) for c, v in memo.get("lista", {}).items() if c in LISTA})
+        CITAS[:] = memo.get("citas", [])
     except (OSError, ValueError, KeyError, TypeError):
         pass
     if offset is None:  # primera vez: no se contesta a lo que hubiera de antes
         viejo = tg(token, "getUpdates", offset=-1)
         offset = viejo[-1]["update_id"] + 1 if viejo else 0
     tg(token, "setMyCommands", commands=json.dumps([  # el menú al teclear «/»
-        {"command": "revisa", "description": "Mira ahora si hay algo que decidir y propón"},
+        {"command": "revisa", "description": "Mira ahora si hay algo que decidir; con HH:MM, a esa hora"},
         {"command": "modo", "description": "Dice el modo; con manual, propone o auto, lo cambia"},
         {"command": "lista", "description": "Qué puede ir sin botón en modo auto, y cambiarlo"},
         {"command": "silencio", "description": "Dice si hay espera nocturna; con sí o no, la cambia"},
         {"command": "notas", "description": "Lo que tengo apuntado de ti"}]))
-    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO, "lista": LISTA}, ensure_ascii=False))
+    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO, "lista": LISTA, "citas": CITAS}, ensure_ascii=False))
 
     def contesta(pregunta, cabecera="", auto=False):
         nonlocal pendiente
@@ -450,6 +486,7 @@ def main():
             finally:
                 if captura:
                     (AQUI / captura).unlink(missing_ok=True)
+        DESPIERTO = vencidas(time.time()) or DESPIERTO  # una revisión programada no espera a las 8 ni se descarta en manual
         if MODO == "manual" and not DESPIERTO:
             ENCARGO.unlink(missing_ok=True)  # en manual nada llega solo: lo que deje la vigilancia se descarta
         e = encargo(time.localtime().tm_hour if SILENCIO and not DESPIERTO else 12)
