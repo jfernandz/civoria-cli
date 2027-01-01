@@ -365,17 +365,22 @@ def cmd_decision(ctx, a):
     if not abrir.count():
         sys.exit("No encuentro el botón «Decidir» en Hoy.")
     pulsa(abrir.first)
-    for _ in pendientes:
-        page.wait_for_selector("section.decision", state="attached", timeout=10000)
-        d = page.locator("section.decision")
+    d = page.locator("section.decision")
+    for i in range(len(pendientes)):
+        if i:  # «ver las otras»: con dos salta a la otra carta; con más, enseña una lista («Título · Plazo: …») para elegir
+            otra = d.locator("button.decision__queue")
+            if not otra.count():
+                break
+            pulsa(otra.first)
+            page.wait_for_timeout(800)
+        lista = page.locator("button", has_text=re.compile(r"Plazo: "))  # también si el diálogo ya estaba abierto en la lista
+        if lista.count() > i:
+            pulsa(lista.nth(i))
+            page.wait_for_timeout(800)
+        page.wait_for_selector("section.decision .decision__body", state="attached", timeout=10000)
         print(f"\n{d.locator('.decision__title').inner_text()}\n{d.locator('.decision__body').inner_text()}")
-        for i, t in enumerate(d.locator("button.choice").all_inner_texts()):
-            print(f"  option {i}: {' '.join(t.split())}")
-        otra = d.locator("button.decision__queue")
-        if not otra.count():
-            break
-        pulsa(otra.first)
-        page.wait_for_timeout(800)
+        for n, t in enumerate(d.locator("button.choice").all_inner_texts()):
+            print(f"  option {n}: {' '.join(t.split())}")
     pulsa(page.locator("button.decision__later").first)
 
 
