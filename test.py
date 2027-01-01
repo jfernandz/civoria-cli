@@ -201,6 +201,7 @@ assert atiende("revisa", ("x", 1), 0)[1] == ("x", 1) and bot.DESPIERTO and "Revi
 bot.DESPIERTO = False
 bot.responde = lambda p: 'Hay disyuntiva.\nCONSULTA: la satisfacción va justa\nORDEN: {"type": "private-answer", "id": "pv1", "answer": "yes"}'
 r, pend = atiende("¿qué hago?", None, 1000)
+assert r.rsplit("\n\nPropuesta:", 1)[0].endswith("la satisfacción va justa")   # el corte que hace el modo auto al enviar él
 assert bot.CONSULTA and "No envío nada sin tu botón: la satisfacción va justa" in r and "CONSULTA:" not in r and pend[0].startswith('{"type": "private-answer"')
 bot.responde = lambda p: "Todo bien."
 assert atiende("¿y ahora?", None, 1000) == ("Todo bien.", None) and not bot.CONSULTA     # la consulta no se arrastra a la siguiente

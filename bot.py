@@ -403,7 +403,8 @@ def main():
         r = cabecera + r
         if auto and not CONSULTA and pendiente and pendiente is not antes:
             hecho, pendiente = automatico(pendiente, t0)
-            r += hecho
+            if hecho:  # fuera el «Propuesta: … Pulsa Enviar» original: ya no describe lo que queda por confirmar
+                r = r.rsplit("\n\nPropuesta:", 1)[0] + hecho
         print(f"> {pregunta}\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
         trozos = [r[i:i + 4000] for i in range(0, len(r), 4000)]  # límite de Telegram: 4096, con margen para las etiquetas
         for i, trozo in enumerate(trozos):
