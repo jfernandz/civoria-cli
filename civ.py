@@ -366,18 +366,19 @@ def cmd_decision(ctx, a):
         sys.exit("No encuentro el botón «Decidir» en Hoy.")
     pulsa(abrir.first)
     d = page.locator("section.decision")
+    otra = d.locator("button.decision__queue")  # «ver las otras»: con dos salta a la otra carta; con más, enseña una lista
+    lista = page.locator("button", has_text=re.compile(r"Plazo: "))  # la lista: «Título · Plazo: …»
+    varias = len(pendientes) > 2
     for i in range(len(pendientes)):
-        if i:  # «ver las otras»: con dos salta a la otra carta; con más, enseña una lista («Título · Plazo: …») para elegir
-            otra = d.locator("button.decision__queue")
-            if not otra.count():
-                break
-            pulsa(otra.first)
-            page.wait_for_timeout(800)
-        lista = page.locator("button", has_text=re.compile(r"Plazo: "))  # también si el diálogo ya estaba abierto en la lista
-        if lista.count() > i:
-            pulsa(lista.nth(i))
-            page.wait_for_timeout(800)
-        page.wait_for_selector("section.decision .decision__body", state="attached", timeout=10000)
+        if i or varias:  # con más de dos se elige siempre en la lista: el diálogo se abre en la última carta vista, no en la primera
+            otra.or_(lista).first.wait_for(timeout=20000)  # esperas de verdad, no pausas fijas: en un equipo lento tardan
+            if not lista.count():
+                pulsa(otra.first)
+            if varias:
+                lista.nth(i).wait_for(timeout=20000)
+                pulsa(lista.nth(i))
+        page.wait_for_timeout(800)
+        page.wait_for_selector("section.decision .decision__body", state="attached", timeout=20000)
         print(f"\n{d.locator('.decision__title').inner_text()}\n{d.locator('.decision__body').inner_text()}")
         for n, t in enumerate(d.locator("button.choice").all_inner_texts()):
             print(f"  option {n}: {' '.join(t.split())}")
