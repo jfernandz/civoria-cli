@@ -12,6 +12,7 @@ Hecho: `civ.py vigila` cada 30 min por el bot de avisos, y el bot de juego ve lo
 ## Bot más ágil
 
 - **Medir dónde se va el tiempo.** Una pregunta en frío tardó 275 s y explorar el Pase con `explora`, 587 s (Pi 4). Falta saber cuánto es el modelo, cuánto el navegador y si el agente explora de más.
+- **Órdenes en claro.** En propuestas, resultados y `/revisa lista` las órdenes salen como el JSON que va al juego. Poner delante una frase («Decidir: Frente de alcaldes, opción 1», «IBI a bajo») y dejar el JSON pequeño debajo; hay que traducir cada tipo de orden de `COMANDOS.md`. Hacerlo con calma: toca la parte que envía órdenes de verdad.
 - **Botones para elegir.** Las opciones de una decisión como botones bajo el mensaje (confirmar ya va con botones).
 - **Respuesta por partes.** Mandar primero lo que ya sabe por la API y completar después con lo que lea en los paneles.
 

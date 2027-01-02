@@ -259,7 +259,7 @@ def responde(pregunta):
             if time.time() > fin:
                 p.kill()
                 p.communicate()
-                return f"El agente ha tardado más de {LIMITE // 60} minutos y lo he cortado. Prueba con una pregunta más concreta."
+                return f"⚠️ El agente ha tardado más de {LIMITE // 60} minutos y lo he cortado. Prueba con una pregunta más concreta."
             if LATIDO:
                 LATIDO()
     return salida.strip() or f"El agente no ha respondido (código {p.returncode}): {error.strip()[-500:]}"
@@ -368,10 +368,10 @@ def atiende(pregunta, pendiente, ahora):
     if orden.lower() == "recuerda" and resto:
         return f"📝 Anotado: {anota(resto)}", pendiente
     if orden.lower() == "notas":
-        return "\n".join(f"{i}. {n}" for i, n in enumerate(notas(), 1)) or "No hay notas.", pendiente
+        return "📝 **Notas**\n\n" + "\n\n".join(f"**{i}.** {n}" for i, n in enumerate(notas(), 1)) if notas() else "No hay notas.", pendiente
     if orden.lower() == "olvida":
         fuera = olvida(int(resto)) if resto.isdigit() else None
-        return (f"Olvidado: {fuera}" if fuera else "Di qué nota: /olvida N (mira los números con /notas)."), pendiente
+        return (f"🗑 Olvidado: {fuera}" if fuera else "Di qué nota: /olvida N (mira los números con /notas)."), pendiente
     lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
     texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:", "REVISA:", "CUANDO:", "REGLA:"))))
     HISTORIA.append((ahora, pregunta, texto[:600]))
@@ -423,13 +423,14 @@ def botones(pendiente):
 def manda(propuesta):
     """Envía las órdenes de una propuesta aprobada, en orden, y se para en la primera que el juego no acepte."""
     ordenes, hechas = propuesta.split("\n"), []
+    bien = lambda h: h.startswith(("Hecho.", "Pulsado", "Elegido"))
     for o in ordenes:
         hechas.append(ejecuta(o))
-        if not hechas[-1].startswith(("Hecho.", "Pulsado", "Elegido")):
+        if not bien(hechas[-1]):
             break
-    r = "\n\n".join(hechas) if len(ordenes) == 1 else "\n\n".join(f"{i}. {o}\n{h}" for i, (o, h) in enumerate(zip(ordenes, hechas), 1))
+    r = "\n\n".join(f"{'✅ **Enviado**' if bien(h) else '❌ **No ha salido**'}\n`{o}`\n{h}" for o, h in zip(ordenes, hechas))
     if len(hechas) < len(ordenes):
-        r += f"\n\nMe paro ahí: las {len(ordenes) - len(hechas)} siguientes no se han enviado."
+        r += f"\n\n⚠️ Me paro ahí: las {len(ordenes) - len(hechas)} siguientes no se han enviado."
     return r
 
 
@@ -437,10 +438,10 @@ def pulsado(dato, pendiente, ahora):
     """Respuesta a un botón. Solo así se envía una orden: lo que escribas, aunque sea «sí», va al agente."""
     accion, _, sello = dato.partition(":")
     if not pendiente or sello != str(int(pendiente[1])):
-        return "Esa propuesta ya no está vigente. Pídemela otra vez.", pendiente
+        return "⚠️ Esa propuesta ya no está vigente. Pídemela otra vez.", pendiente
     dura = pendiente[2] if len(pendiente) > 2 else CADUCA
     if ahora - pendiente[1] > dura:
-        return f"Esa propuesta ha caducado (duran {dura // 60} minutos). Pídemela otra vez.", None
+        return f"⚠️ Esa propuesta ha caducado (duran {dura // 60} minutos). Pídemela otra vez.", None
     if accion != "si":
         HISTORIA.append((ahora, f"(cancela la propuesta {pendiente[0]})", "Cancelada."))
         return "✖ Cancelada.", None
@@ -565,7 +566,7 @@ def main():
                 continue  # otros chats, ni caso
             if pregunta is None:
                 if texto.startswith("/") and texto.split()[0] != "/start":  # que un comando mal escrito no se quede sin respuesta
-                    envia(token, chat, f"No conozco el comando {texto.split()[0]}. Hay /revisa, /modo, /lista, /silencio y /notas; lo demás, escríbelo sin barra.")
+                    envia(token, chat, f"⚠️ No conozco el comando {texto.split()[0]}. Hay /revisa, /modo, /lista, /silencio y /notas; lo demás, escríbelo sin barra.")
                 continue
             global LATIDO
             LATIDO = lambda: tg(token, "sendChatAction", chat_id=chat, action="typing")
@@ -585,7 +586,7 @@ def main():
             r = manda(o)
             print(f"> [orden programada {o}]\n{r}\n", flush=True)
             HISTORIA.append((time.time(), f"(orden programada y aprobada antes: {o})", r[:600]))
-            envia(token, chat, f"⏰ **Orden programada**\n`{o}`\n\n{r}"[:4000])
+            envia(token, chat, f"⏰ **Orden programada**\n\n{r}"[:4000])
         if MODO == "manual" and not DESPIERTO:
             ENCARGO.unlink(missing_ok=True)  # en manual nada llega solo: lo que deje la vigilancia se descarta
         e = encargo(time.localtime().tm_hour if SILENCIO and not DESPIERTO else 12)
@@ -604,7 +605,7 @@ def main():
             if pendiente and pendiente is not antes:
                 pendiente = (*pendiente, SIN_PEDIR)
                 if antes:
-                    envia(token, chat, "Esta propuesta sustituye a la que tenías pendiente, que queda cancelada.")
+                    envia(token, chat, "⚠️ Esta propuesta sustituye a la que tenías pendiente, que queda cancelada.")
 
 
 if __name__ == "__main__":
