@@ -4,6 +4,7 @@ Herramienta para consultar la partida de Civoria del usuario. Detalles en `READM
 
 - Para una duda rápida, `./civ.py estado`. Para un análisis: `./civ.py snap` y lee el JSON que imprime. No respondas con un snapshot viejo sin decirlo.
 - `JUEGO.md` recoge las reglas del juego ya averiguadas (agenda, obras, ayudas, pactos, pleno): míralo antes de ir a buscarlas, y añade ahí lo nuevo que se confirme. Si no está ahí, busca con grep en `guia/` (copia de la guía oficial; `./civ.py guia` la baja, `vigila` la renueva una vez al día) antes de deducirlo; no consultes la web del juego para eso.
+- Si existe `reglas.md`, léelo también: son reglas que el bot ha descubierto jugando, sin revisar. Las que se confirmen, pásalas a `JUEGO.md` y quítalas de ahí (en el servidor, que es donde manda).
 - Decisiones pendientes: `./civ.py decision` enseña las opciones sin elegir; se resuelven con `cmd` y `resolve-decision`.
 - Si existe `notas.md`, léelo antes de aconsejar: es la memoria compartida con el bot de Telegram (orientación, prioridades y planes del usuario). Lo nuevo que diga y sea duradero, añádelo ahí como una línea `- ...`.
 - Quién es el usuario en el juego (personaje, partido, pueblo) está en `yo.json`; lo refrescan `login` y `snap`.

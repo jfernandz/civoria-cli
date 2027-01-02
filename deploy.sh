@@ -48,11 +48,14 @@ fi
 
 # Memoria compartida (notas.md): manda la del servidor, que es donde escribe el bot. La tuya solo sube si allí no hay.
 # shortcut: una nota añadida solo en tu equipo se pierde al desplegar; añádelas con `/recuerda` o antes del primer despliegue.
-if ssh "$host" 'sudo test -s /opt/civoria/civoria-cli/notas.md'; then
-    ssh "$host" 'sudo cat /opt/civoria/civoria-cli/notas.md' > notas.md
-elif [ -s notas.md ]; then
-    ssh "$host" 'sudo -u civoria -H sh -c "umask 077; cat > /opt/civoria/civoria-cli/notas.md"' < notas.md
-fi
+# Lo mismo con reglas.md, las reglas del juego que apunta el bot.
+for f in notas.md reglas.md; do
+    if ssh "$host" "sudo test -s /opt/civoria/civoria-cli/$f"; then
+        ssh "$host" "sudo cat /opt/civoria/civoria-cli/$f" > "$f"
+    elif [ -s "$f" ]; then
+        ssh "$host" "sudo -u civoria -H sh -c 'umask 077; cat > /opt/civoria/civoria-cli/$f'" < "$f"
+    fi
+done
 
 ssh "$host" bash -s <<'REMOTO'
 set -euo pipefail

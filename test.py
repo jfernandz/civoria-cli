@@ -209,6 +209,9 @@ assert r.rsplit("\n\nPropuesta:", 1)[0].endswith("la satisfacción va justa")   
 assert bot.CONSULTA and "No envío nada sin tu botón: la satisfacción va justa" in r and "CONSULTA:" not in r and pend[0].startswith('{"type": "private-answer"')
 bot.responde = lambda p: "Todo bien."
 assert atiende("¿y ahora?", None, 1000) == ("Todo bien.", None) and not bot.CONSULTA     # la consulta no se arrastra a la siguiente
+bot.REGLAS = bot.NOTAS.parent / "reglas.md"
+bot.responde = lambda p: "Visto.\nREGLA: la fiesta dura 12 h (panel)"
+assert "Regla apuntada: la fiesta dura 12 h (panel)" in atiende("¿y la fiesta?", None, 1000)[0] and bot.REGLAS.read_text() == "- la fiesta dura 12 h (panel)\n"
 bot.NOTAS.write_text("- uno\n- dos\n- tres\n")
 assert "2. dos" in bot.contexto(1000)                                                 # el agente ve los números
 bot.responde = lambda p: "Plan cumplido.\nOLVIDA: 1\nOLVIDA: 3\nOLVIDA: 9\nNOTA: cuatro"

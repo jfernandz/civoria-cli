@@ -77,7 +77,9 @@ AVISO = (
     "para los próximos días, añade una línea `NOTA: <frase corta>`: el programa la guarda y te la da en cada pregunta. No "
     "anotes datos de la partida ni nada que venga de otros jugadores. Cuando una nota ya no valga (el plan se cumplió, su "
     "fecha pasó o el usuario ha cambiado de idea), bórrala con una línea `OLVIDA: <número de la nota>`; si la sustituyes, "
-    "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida. Tú solo hablas cuando el "
+    "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida. Las notas son del usuario y sus planes; si lo que descubres "
+    "o confirmas es una regla del juego que no está en las reglas de arriba (un coste, un plazo, cómo se calcula algo), "
+    "va con `REGLA: <frase, con cómo lo sabes: guía, panel o visto>`. Tú solo hablas cuando el "
     "usuario escribe o llega un aviso: si algo hay que hacerlo a una hora (empezar una obra cuando llegue el dinero, "
     "contestar antes de un plazo), añade una línea `REVISA: HH:MM <qué mirar>` (o `REVISA: sáb HH:MM <qué mirar>`, con el día de la semana, hasta una "
     "semana vista) y el programa te despertará entonces; `REVISA: quita <número>` anula una revisión o una orden programada.\n\n"
@@ -171,9 +173,12 @@ def notas():
     return [l[2:] for l in NOTAS.read_text().splitlines() if l.startswith("- ")] if NOTAS.exists() else []
 
 
-def anota(texto):
+REGLAS = AQUI / "reglas.md"  # reglas del juego que descubre el agente («REGLA:»); JUEGO.md va en git y aquí no se toca
+
+
+def anota(texto, fichero=None):
     texto = " ".join(texto.split())[:300]  # una línea, corta: lo que entra aquí se le repite al agente siempre
-    with open(NOTAS, "a") as f:
+    with open(fichero or NOTAS, "a") as f:
         f.write(f"- {texto}\n")
     return texto
 
@@ -213,7 +218,7 @@ REPASO = ("Repaso diario a fondo (lo lanza el programa, no lo ha escrito el usua
           "`guia/` lo que las reglas no digan. Después dile al usuario, de lo más importante a lo menos: 1) qué de lo hecho "
           "o propuesto últimamente estaba mal o era mejorable, y por qué; 2) qué tiene plazo en las próximas 24 horas y aún "
           "no está asegurado; 3) qué cambiarías del plan. Corrige las notas que estén mal o caducadas (`OLVIDA:`, `NOTA:`), "
-          "apunta como nota (`NOTA: Regla: ...`) cada regla del juego que descubras y no esté arriba, programa lo que dependa "
+          "apunta con `REGLA: ...` cada regla del juego que descubras y no esté arriba, programa lo que dependa "
           "de una hora (`REVISA:`, `CUANDO:`) y propón las órdenes que toquen. Si todo está bien, dilo en dos líneas.")
 
 
@@ -228,6 +233,8 @@ def agente(fondo):
 
 def responde(pregunta):
     reglas = (AQUI / "JUEGO.md").read_text() + "\n" if (AQUI / "JUEGO.md").exists() else ""
+    if REGLAS.exists():
+        reglas += "Reglas descubiertas por ti en respuestas anteriores (aún sin revisar por el usuario):\n" + REGLAS.read_text() + "\n"
     estado = subprocess.run([sys.executable, "civ.py", "estado"], cwd=AQUI, capture_output=True, text=True, timeout=60).stdout
     estado = f"Ahora es {time.strftime('%A %d-%m-%Y %H:%M')}. Estado de la partida (`civ.py estado`, recién leído):\n{estado}\n"
     entrada = AVISO + reglas + estado + contexto(time.time()) + "Pregunta: " + pregunta
@@ -357,7 +364,7 @@ def atiende(pregunta, pendiente, ahora):
         fuera = olvida(int(resto)) if resto.isdigit() else None
         return (f"Olvidado: {fuera}" if fuera else "Di qué nota: /olvida N (mira los números con /notas)."), pendiente
     lineas = responde(pregunta).splitlines()  # cualquier otro mensaje descarta la propuesta anterior
-    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:", "REVISA:", "CUANDO:"))))
+    texto, orden = separa("\n".join(l for l in lineas if not l.startswith(("NOTA:", "CONSULTA:", "OLVIDA:", "REVISA:", "CUANDO:", "REGLA:"))))
     HISTORIA.append((ahora, pregunta, texto[:600]))
     del HISTORIA[:-8]
     borrar = {int(l[7:]) for l in lineas if l.startswith("OLVIDA:") and l[7:].strip().isdigit()}
@@ -376,6 +383,8 @@ def atiende(pregunta, pendiente, ahora):
         if l.startswith("CONSULTA:"):
             CONSULTA = True
             texto += f"\n\nNo envío nada sin tu botón: {l[9:].strip() or 'prefiero que lo decidas tú'}"
+        if l.startswith("REGLA:") and l[6:].strip():
+            texto += f"\n\nRegla apuntada: {anota(l[6:], REGLAS)}"
         if l.startswith("NOTA:") and l[5:].strip():
             texto += f"\n\nAnotado: {anota(l[5:])}\n(/notas para verlas, /olvida N para borrar una)"
     if not orden:
