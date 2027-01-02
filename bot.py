@@ -548,6 +548,8 @@ def main():
         DESPIERTO = False
         if e:
             antes = pendiente
+            if pendiente:  # que lo propuesto mientras dormías no se pierda al llegar otro aviso
+                e += "\n(Hay una propuesta tuya sin contestar, que esta va a sustituir: " + pendiente[0].replace("\n", " · ") + ". Si sigue valiendo, inclúyela en la nueva; si era para una hora que ya pasó, ponle la hora que toque ahora.)"
             contesta(e, "Aviso de la partida · ", MODO == "auto")
             if pendiente and pendiente is not antes:
                 pendiente = (*pendiente, SIN_PEDIR)
