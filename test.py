@@ -212,6 +212,8 @@ assert atiende("¿y ahora?", None, 1000) == ("Todo bien.", None) and not bot.CON
 bot.REGLAS = bot.NOTAS.parent / "reglas.md"
 bot.responde = lambda p: "Visto.\nREGLA: la fiesta dura 12 h (panel)"
 assert "Regla apuntada: la fiesta dura 12 h (panel)" in atiende("¿y la fiesta?", None, 1000)[0] and bot.REGLAS.read_text() == "- la fiesta dura 12 h (panel)\n"
+bot.responde = lambda p: "Cambió.\nREGLA: quita 1\nREGLA: la fiesta dura 14 h (actualizaciones)"
+assert "Regla retirada: la fiesta dura 12 h (panel)" in atiende("repasa", None, 1000)[0] and bot.REGLAS.read_text() == "- la fiesta dura 14 h (actualizaciones)\n"
 bot.NOTAS.write_text("- uno\n- dos\n- tres\n")
 assert "2. dos" in bot.contexto(1000)                                                 # el agente ve los números
 bot.responde = lambda p: "Plan cumplido.\nOLVIDA: 1\nOLVIDA: 3\nOLVIDA: 9\nNOTA: cuatro"

@@ -79,7 +79,8 @@ AVISO = (
     "fecha pasó o el usuario ha cambiado de idea), bórrala con una línea `OLVIDA: <número de la nota>`; si la sustituyes, "
     "añade además la `NOTA:` nueva. No borres notas de orientación sin que el usuario lo pida. Las notas son del usuario y sus planes; si lo que descubres "
     "o confirmas es una regla del juego que no está en las reglas de arriba (un coste, un plazo, cómo se calcula algo), "
-    "va con `REGLA: <frase, con cómo lo sabes: guía, panel o visto>`. Tú solo hablas cuando el "
+    "va con `REGLA: <frase, con cómo lo sabes: guía, panel o visto>`; si una de las que apuntaste resulta falsa o el juego la ha "
+    "cambiado, `REGLA: quita <número>` (y la `REGLA:` corregida, si la hay). Tú solo hablas cuando el "
     "usuario escribe o llega un aviso: si algo hay que hacerlo a una hora (empezar una obra cuando llegue el dinero, "
     "contestar antes de un plazo), añade una línea `REVISA: HH:MM <qué mirar>` (o `REVISA: sáb HH:MM <qué mirar>`, con el día de la semana, hasta una "
     "semana vista) y el programa te despertará entonces; `REVISA: quita <número>` anula una revisión o una orden programada.\n\n"
@@ -169,8 +170,9 @@ def pregunta_de(texto):
     return None
 
 
-def notas():
-    return [l[2:] for l in NOTAS.read_text().splitlines() if l.startswith("- ")] if NOTAS.exists() else []
+def notas(fichero=None):
+    f = fichero or NOTAS
+    return [l[2:] for l in f.read_text().splitlines() if l.startswith("- ")] if f.exists() else []
 
 
 REGLAS = AQUI / "reglas.md"  # reglas del juego que descubre el agente («REGLA:»); JUEGO.md va en git y aquí no se toca
@@ -183,13 +185,13 @@ def anota(texto, fichero=None):
     return texto
 
 
-def olvida(n):
-    """Borra la nota número n (desde 1) y la devuelve; None si no existe."""
-    ns = notas()
+def olvida(n, fichero=None):
+    """Borra la nota (o regla, con su fichero) número n (desde 1) y la devuelve; None si no existe."""
+    ns = notas(fichero)
     if not 1 <= n <= len(ns):
         return None
     fuera = ns.pop(n - 1)
-    NOTAS.write_text("".join(f"- {x}\n" for x in ns))
+    (fichero or NOTAS).write_text("".join(f"- {x}\n" for x in ns))
     return fuera
 
 
@@ -218,7 +220,11 @@ REPASO = ("Repaso diario a fondo (lo lanza el programa, no lo ha escrito el usua
           "`guia/` lo que las reglas no digan. Después dile al usuario, de lo más importante a lo menos: 1) qué de lo hecho "
           "o propuesto últimamente estaba mal o era mejorable, y por qué; 2) qué tiene plazo en las próximas 24 horas y aún "
           "no está asegurado; 3) qué cambiarías del plan. Corrige las notas que estén mal o caducadas (`OLVIDA:`, `NOTA:`), "
-          "apunta con `REGLA: ...` cada regla del juego que descubras y no esté arriba, programa lo que dependa "
+          "apunta con `REGLA: ...` cada regla del juego que descubras y no esté arriba. Revisa también las reglas: lee las "
+          "entradas de los últimos días de `guia/actualizaciones.md` (las novedades del juego, lo más nuevo arriba) y comprueba "
+          "contra la guía y los paneles las reglas en las que se apoya el plan; si el juego ha cambiado algo o una regla está "
+          "mal, díselo al usuario (qué cambia y en qué le afecta), retira con `REGLA: quita N` las tuyas que ya no valgan y "
+          "apunta la correcta con `REGLA:`, diciendo si corrige a una de las reglas fijas. Programa lo que dependa "
           "de una hora (`REVISA:`, `CUANDO:`) y propón las órdenes que toquen. Si todo está bien, dilo en dos líneas.")
 
 
@@ -234,7 +240,8 @@ def agente(fondo):
 def responde(pregunta):
     reglas = (AQUI / "JUEGO.md").read_text() + "\n" if (AQUI / "JUEGO.md").exists() else ""
     if REGLAS.exists():
-        reglas += "Reglas descubiertas por ti en respuestas anteriores (aún sin revisar por el usuario):\n" + REGLAS.read_text() + "\n"
+        reglas += ("Reglas descubiertas por ti en respuestas anteriores (aún sin revisar por el usuario):\n"
+                   + "".join(f"{i}. {r}\n" for i, r in enumerate(notas(REGLAS), 1)) + "\n")  # numeradas: «REGLA: quita N»
     estado = subprocess.run([sys.executable, "civ.py", "estado"], cwd=AQUI, capture_output=True, text=True, timeout=60).stdout
     estado = f"Ahora es {time.strftime('%A %d-%m-%Y %H:%M')}. Estado de la partida (`civ.py estado`, recién leído):\n{estado}\n"
     entrada = AVISO + reglas + estado + contexto(time.time()) + "Pregunta: " + pregunta
@@ -372,6 +379,10 @@ def atiende(pregunta, pendiente, ahora):
         fuera = olvida(n)
         if fuera:
             texto += f"\n\nHe borrado la nota {n}, que ya no vale: {fuera}"
+    for n in sorted({int(m[1]) for l in lineas if (m := re.match(r"REGLA:\s*quita\s+(\d+)\s*$", l))}, reverse=True):
+        fuera = olvida(n, REGLAS)  # antes de apuntar las nuevas, para que los números sean los que vio
+        if fuera:
+            texto += f"\n\nRegla retirada: {fuera}"
     for l in lineas:
         quita = l[7:].split() if l.startswith("REVISA:") else []
         if quita[:1] == ["quita"] and quita[1:2] and quita[1].isdigit() and 1 <= int(quita[1]) <= len(CITAS):
@@ -383,7 +394,7 @@ def atiende(pregunta, pendiente, ahora):
         if l.startswith("CONSULTA:"):
             CONSULTA = True
             texto += f"\n\nNo envío nada sin tu botón: {l[9:].strip() or 'prefiero que lo decidas tú'}"
-        if l.startswith("REGLA:") and l[6:].strip():
+        if l.startswith("REGLA:") and l[6:].split()[:1] != ["quita"] and l[6:].strip():
             texto += f"\n\nRegla apuntada: {anota(l[6:], REGLAS)}"
         if l.startswith("NOTA:") and l[5:].strip():
             texto += f"\n\nAnotado: {anota(l[5:])}\n(/notas para verlas, /olvida N para borrar una)"
