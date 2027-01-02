@@ -678,6 +678,8 @@ def cmd_tg(a):
     if len(texto) > 4096:
         sys.exit(f"Mensaje demasiado largo ({len(texto)} caracteres, máximo 4096)")
     telegram(token, "sendMessage", chat_id=chat, text=texto)
+    with open(AQUI / "alertas.jsonl", "a") as f:  # como los avisos de vigila: el agente del bot se entera de lo que te han dicho
+        f.write(json.dumps({"t": time.time(), "texto": texto}, ensure_ascii=False) + "\n")
     print("Enviado a Telegram")
 
 
