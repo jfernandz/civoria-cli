@@ -323,7 +323,7 @@ def automatico(pendiente, ahora):
     if not hechas:
         return "", pendiente
     resto = [o for o in ordenes if o not in [h[0] for h in hechas]]
-    texto = "\n\nEn automático he enviado ya:\n" + "\n".join(f"- `{o}`\n{r}" for o, r in hechas)
+    texto = "\n\n🤖 En automático he enviado ya:\n" + "\n".join(f"- `{o}`\n{r}" for o, r in hechas)
     if MODO != "auto":
         texto += "\nEsa última ha fallado: paso al modo «propone» (`/modo auto` lo vuelve a poner)."
     if resto:
@@ -357,14 +357,14 @@ def atiende(pregunta, pendiente, ahora):
         return "\n".join(f"{cuando(t)}: {m}" for t, m, *_ in sorted(CITAS, key=lambda c: c[0])) or "No hay nada programado.", pendiente
     if orden.lower() == "revisa" and resto:
         c = cita(resto, ahora)
-        return (f"Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo, o /revisa sáb HH:MM motivo. /revisa a secas mira ahora."), pendiente
+        return (f"⏰ Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo, o /revisa sáb HH:MM motivo. /revisa a secas mira ahora."), pendiente
     if orden.lower() == "revisa" and not resto:
         with open(ENCARGO, "a") as f:
             f.write("- Revisión pedida por el usuario: mira si ahora mismo hay algo pendiente de decidir en la partida.\n")
         DESPIERTO = True
         return "Revisando la partida: en un momento te digo si hay algo que decidir, como tras un aviso.", pendiente
     if orden.lower() == "recuerda" and resto:
-        return f"Anotado: {anota(resto)}", pendiente
+        return f"📝 Anotado: {anota(resto)}", pendiente
     if orden.lower() == "notas":
         return "\n".join(f"{i}. {n}" for i, n in enumerate(notas(), 1)) or "No hay notas.", pendiente
     if orden.lower() == "olvida":
@@ -378,35 +378,35 @@ def atiende(pregunta, pendiente, ahora):
     for n in sorted(borrar, reverse=True):  # de mayor a menor: borrar una no mueve el número de las anteriores
         fuera = olvida(n)
         if fuera:
-            texto += f"\n\nHe borrado la nota {n}, que ya no vale: {fuera}"
+            texto += f"\n\n🗑 He borrado la nota {n}, que ya no vale: {fuera}"
     for n in sorted({int(m[1]) for l in lineas if (m := re.match(r"REGLA:\s*quita\s+(\d+)\s*$", l))}, reverse=True):
         fuera = olvida(n, REGLAS)  # antes de apuntar las nuevas, para que los números sean los que vio
         if fuera:
-            texto += f"\n\nRegla retirada: {fuera}"
+            texto += f"\n\n🗑 Regla retirada: {fuera}"
     for l in lineas:
         quita = l[7:].split() if l.startswith("REVISA:") else []
         if quita[:1] == ["quita"] and quita[1:2] and quita[1].isdigit() and 1 <= int(quita[1]) <= len(CITAS):
             fuera = sorted(CITAS, key=lambda c: c[0])[int(quita[1]) - 1]  # el número que vio en el estado del bot
             CITAS.remove(fuera)
-            texto += f"\n\nAnulado lo programado: {fuera[1]}"
+            texto += f"\n\n🗑 Anulado lo programado: {fuera[1]}"
         elif quita and (c := cita(l[7:], ahora)):
-            texto += f"\n\nVolveré a mirarlo · {c}"
+            texto += f"\n\n⏰ Volveré a mirarlo · {c}"
         if l.startswith("CONSULTA:"):
             CONSULTA = True
-            texto += f"\n\nNo envío nada sin tu botón: {l[9:].strip() or 'prefiero que lo decidas tú'}"
+            texto += f"\n\n✋ No envío nada sin tu botón: {l[9:].strip() or 'prefiero que lo decidas tú'}"
         if l.startswith("REGLA:") and l[6:].split()[:1] != ["quita"] and l[6:].strip():
-            texto += f"\n\nRegla apuntada: {anota(l[6:], REGLAS)}"
+            texto += f"\n\n📏 Regla apuntada: {anota(l[6:], REGLAS)}"
         if l.startswith("NOTA:") and l[5:].strip():
-            texto += f"\n\nAnotado: {anota(l[5:])}\n(/notas para verlas, /olvida N para borrar una)"
+            texto += f"\n\n📝 Anotado: {anota(l[5:])}\n(/notas para verlas, /olvida N para borrar una)"
     if not orden:
         return texto, None
     luego = [l[7:] for l in lineas if l.startswith("CUANDO:")]
     if luego and (c := cita(luego[0] + " orden aprobada: " + orden.replace("\n", " · "), ahora, orden)):
         APLAZA = (int(ahora), CITAS.pop())  # aún no está aprobada: se programa al pulsar el botón
-        return f"{texto}\n\nPropuesta para más tarde: {orden}\nSi pulsas «Programar», no sale ahora: la envío yo el {cuando(APLAZA[1][0])} y te cuento el resultado.", (orden, ahora)
+        return f"{texto}\n\n⏰ Propuesta para más tarde: {orden}\nSi pulsas «Programar», no sale ahora: la envío yo el {cuando(APLAZA[1][0])} y te cuento el resultado.", (orden, ahora)
     varias = orden.count("\n")
     lista = "\n".join(f"{i}. `{o}`" for i, o in enumerate(orden.split("\n"), 1)) if varias else orden
-    return (f"{texto}\n\nPropuesta:{chr(10) if varias else ' '}{lista}\nPulsa «Enviar» para "
+    return (f"{texto}\n\n✅ Propuesta:{chr(10) if varias else ' '}{lista}\nPulsa «Enviar» para "
             f"{'mandarlas todas, en ese orden' if varias else 'mandarla'}. Gasta de verdad y no se puede deshacer."), (orden, ahora)
 
 
@@ -441,11 +441,11 @@ def pulsado(dato, pendiente, ahora):
         return f"Esa propuesta ha caducado (duran {dura // 60} minutos). Pídemela otra vez.", None
     if accion != "si":
         HISTORIA.append((ahora, f"(cancela la propuesta {pendiente[0]})", "Cancelada."))
-        return "Cancelada.", None
+        return "✖ Cancelada.", None
     if APLAZA and APLAZA[0] == int(pendiente[1]):
         CITAS.append(APLAZA[1])
         HISTORIA.append((ahora, f"sí (aprobada para el {cuando(APLAZA[1][0])}: {pendiente[0]})", "Programada."))
-        return f"Aprobada. La envío el {cuando(APLAZA[1][0])} y te cuento el resultado. Si cambias de idea, dime que la anule.", None
+        return f"⏰ Aprobada. La envío el {cuando(APLAZA[1][0])} y te cuento el resultado. Si cambias de idea, dime que la anule.", None
     r = manda(pendiente[0])
     if config().get("CIVORIA_SESSION"):  # servidor: mientras lees el resultado, deja leídos los paneles para la pregunta siguiente
         subprocess.Popen([sys.executable, "civ.py", "panel", *PANELES.split()], cwd=AQUI, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -472,7 +472,7 @@ def html(texto):
     """El poco Markdown que se le deja al agente, en el HTML de Telegram. Lo que no case se queda como texto."""
     t = texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     t = re.sub(r"```\w*\n?(.*?)```", r"<pre>\1</pre>", t, flags=re.S)
-    t = re.sub(r"^(Propuesta: )(.+)$", r"\1<code>\2</code>", t, flags=re.M)
+    t = re.sub(r"^(✅ Propuesta: |⏰ Propuesta para más tarde: )(.+)$", r"\1<code>\2</code>", t, flags=re.M)
     t = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", t)
     return re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", t)
 
@@ -530,7 +530,7 @@ def main():
         if auto and not CONSULTA and pendiente and pendiente is not antes and not (APLAZA and APLAZA[0] == int(pendiente[1])):
             hecho, pendiente = automatico(pendiente, t0)
             if hecho:  # fuera el «Propuesta: … Pulsa Enviar» original: ya no describe lo que queda por confirmar
-                r = r.rsplit("\n\nPropuesta:", 1)[0] + hecho
+                r = r.rsplit("\n\n✅ Propuesta:", 1)[0] + hecho
         print(f"> {pregunta}\n{r}\n({time.time() - t0:.0f} s)\n", flush=True)  # al registro de systemd, para poder revisar qué pasó
         trozos = [r[i:i + 4000] for i in range(0, len(r), 4000)]  # límite de Telegram: 4096, con margen para las etiquetas
         for i, trozo in enumerate(trozos):
@@ -583,14 +583,14 @@ def main():
             r = manda(o)
             print(f"> [orden programada {o}]\n{r}\n", flush=True)
             HISTORIA.append((time.time(), f"(orden programada y aprobada antes: {o})", r[:600]))
-            envia(token, chat, f"Orden programada · {o}\n\n{r}"[:4000])
+            envia(token, chat, f"⏰ **Orden programada**\n`{o}`\n\n{r}"[:4000])
         if MODO == "manual" and not DESPIERTO:
             ENCARGO.unlink(missing_ok=True)  # en manual nada llega solo: lo que deje la vigilancia se descarta
         e = encargo(time.localtime().tm_hour if SILENCIO and not DESPIERTO else 12)
         DESPIERTO = False
-        cabecera = "Aviso de la partida · "
+        cabecera = "🔔 **Aviso de la partida**\n\n"
         if not e and MODO != "manual" and time.localtime().tm_hour >= REPASO_HORA and repaso != time.strftime("%Y-%m-%d"):
-            repaso, e, cabecera = time.strftime("%Y-%m-%d"), REPASO, "Repaso diario · "
+            repaso, e, cabecera = time.strftime("%Y-%m-%d"), REPASO, "🔎 **Repaso diario**\n\n"
             guarda()  # antes de lanzarlo: si falla o el bot cae, no se repite en bucle
         if e:
             antes = pendiente
