@@ -498,7 +498,7 @@ def tg(token, metodo, **params):
 def main():
     global SILENCIO, DESPIERTO, MODO, APLAZA
     conf = config()
-    token, chat = conf["CIVORIA_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]  # su propio bot: el de avisos (TELEGRAM_BOT_TOKEN) solo envía
+    token, chat = conf["CIVORIA_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]  # su propio bot; si además hay uno de avisos (TELEGRAM_BOT_TOKEN), `tg` y `vigila` salen por ese
     pendiente, offset, repaso = None, None, None  # repaso: el día del último repaso diario
     try:  # tras un reinicio se sigue donde se estaba: la propuesta pendiente, la conversación y los mensajes sin atender
         memo = json.loads(MEMO.read_text())
@@ -593,6 +593,8 @@ def main():
             repaso, e, cabecera = time.strftime("%Y-%m-%d"), REPASO, "🔎 **Repaso diario**\n\n"
             guarda()  # antes de lanzarlo: si falla o el bot cae, no se repite en bucle
         if e:
+            if toca:
+                cabecera = "⏰ **Revisión programada**\n\n"
             antes = pendiente
             if pendiente:  # que lo propuesto mientras dormías no se pierda al llegar otro aviso
                 e += "\n(Hay una propuesta tuya sin contestar, que esta va a sustituir: " + pendiente[0].replace("\n", " · ") + ". Si sigue valiendo, inclúyela en la nueva; si era para una hora que ya pasó, ponle la hora que toque ahora.)"

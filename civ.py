@@ -606,10 +606,11 @@ def cmd_vigila(ctx, a):
     prensa = api(pagina(ctx), f"/api/facts?town={g['town']}")
     avisos, visto = novedades(g, json.loads(fichero.read_text()) if fichero.exists() else None, int(conf.get("CIVORIA_AVISOS", 1)), prensa)
     if avisos:
-        texto = f"Civoria · día {g['state']['day']}\n" + "\n".join(f"- {l}" for l in avisos)
+        texto = f"📰 Civoria · día {g['state']['day']}\n" + "\n".join(f"- {l}" for l in avisos)
         print(texto)
-        if conf.get("TELEGRAM_BOT_TOKEN") and conf.get("TELEGRAM_CHAT_ID"):
-            telegram(conf["TELEGRAM_BOT_TOKEN"], "sendMessage", chat_id=conf["TELEGRAM_CHAT_ID"], text=texto[:4096])
+        token = conf.get("TELEGRAM_BOT_TOKEN") or conf.get("CIVORIA_BOT_TOKEN")  # sin bot de avisos, salen por el de juego
+        if token and conf.get("TELEGRAM_CHAT_ID"):
+            telegram(token, "sendMessage", chat_id=conf["TELEGRAM_CHAT_ID"], text=texto[:4096])
         # shortcut: alertas.jsonl crece sin límite (unas líneas al día); recortarlo si llega a molestar
         with open(AQUI / "alertas.jsonl", "a") as f:  # el bot de juego se las pasa al agente
             f.write(json.dumps({"t": time.time(), "texto": texto}, ensure_ascii=False) + "\n")
@@ -663,9 +664,9 @@ def cmd_cookie(ctx, a):
 
 def cmd_tg(a):
     conf, env = config(), AQUI / ".env"
-    token, chat = conf.get("TELEGRAM_BOT_TOKEN"), conf.get("TELEGRAM_CHAT_ID")
+    token, chat = conf.get("TELEGRAM_BOT_TOKEN") or conf.get("CIVORIA_BOT_TOKEN"), conf.get("TELEGRAM_CHAT_ID")
     if not token:
-        sys.exit(f"Falta TELEGRAM_BOT_TOKEN en {env} (créalo con @BotFather; ver README)")
+        sys.exit(f"Falta TELEGRAM_BOT_TOKEN (o CIVORIA_BOT_TOKEN) en {env} (créalo con @BotFather; ver README)")
     if not chat:
         chats = {m["chat"]["id"]: m["chat"].get("username") or m["chat"].get("title") or m["chat"].get("first_name")
                  for u in telegram(token, "getUpdates") if (m := u.get("message"))}
