@@ -61,7 +61,7 @@ AVISO = (
     "o el medio ambiente van justos o se vota pronto, o algo que choque con sus notas), añade una línea "
     "`CONSULTA: <motivo corto>` y entonces nada se enviará sin su botón.\n"
     "- Si la orden no puede enviarse ahora pero sí a una hora sabida (falta caja hasta el próximo cobro, un plazo), añade "
-    "`CUANDO: HH:MM` (o `CUANDO: sáb HH:MM`), unos minutos después de lo que se espera: el usuario la aprueba ahora con el "
+    "`CUANDO: HH:MM <qué es y cuánto cuesta, en pocas palabras>` (o `CUANDO: sáb HH:MM ...`), unos minutos después de lo que se espera: el usuario la aprueba ahora con el "
     "botón y el programa la envía a esa hora y le cuenta el resultado. Si entonces falla no se reintenta, así que pon "
     "también un `REVISA:` algo más tarde para comprobarlo.\n"
     "- Con orden en COMANDOS.md: su JSON, p. ej. `ORDEN: {\"type\": \"set-tax\", \"level\": 0}`. Las decisiones, siempre con "
@@ -201,7 +201,7 @@ def contexto(ahora):
     c = c and "Notas guardadas sobre el usuario y sus planes (tenlas en cuenta):\n" + c + "\n"
     c += (f"Estado del bot: modo {MODO}; silencio nocturno {'sí' if SILENCIO else 'no'}; sin botón en modo auto: "
           f"{', '.join(k for k, v in LISTA.items() if v) or 'nada'}. Revisiones programadas: "
-          + ("; ".join(f"{i}. {cuando(t)} {m}" for i, (t, m, *_) in enumerate(sorted(CITAS, key=lambda c: c[0]), 1)) or "ninguna") + ".\n\n")
+          + ("; ".join(f"{i}. {cuando(t)} {'orden aprobada, sale sola: ' * bool(o)}{m}" for i, (t, m, *o) in enumerate(sorted(CITAS, key=lambda c: c[0]), 1)) or "ninguna") + ".\n\n")
     alertas = AQUI / "alertas.jsonl"  # lo que `civ.py vigila` ha avisado por el otro bot
     if alertas.exists():
         ultimas = [a["texto"] for a in map(json.loads, alertas.read_text().splitlines()[-10:]) if ahora - a["t"] < 86400]
@@ -355,7 +355,7 @@ def atiende(pregunta, pendiente, ahora):
                 "" if resto else "\n\nPara cambiarlo: `/silencio sí` o `/silencio no`"), pendiente
     if orden.lower() == "revisa" and resto == "lista":
         return "⏰ **Programado**\n\n" + "\n\n".join(  # una ficha por cita: hora en negrita, tipo y debajo el qué
-            f"**{cuando(t)}** · " + ("✅ orden aprobada\n" + "\n".join(f"`{x}`" for x in o[0].split("\n")) if o else f"🔎 revisión\n{m}")
+            f"**{cuando(t)}** · " + ("✅ orden aprobada\n" + f"{m}\n" * (m[:1] != "{") + "\n".join(f"`{x}`" for x in o[0].split("\n")) if o else f"🔎 revisión\n{m}")
             for t, m, *o in sorted(CITAS, key=lambda c: c[0])) if CITAS else "No hay nada programado.", pendiente
     if orden.lower() == "revisa" and resto:
         c = cita(resto, ahora)
@@ -403,7 +403,9 @@ def atiende(pregunta, pendiente, ahora):
     if not orden:
         return texto, None
     luego = [l[7:] for l in lineas if l.startswith("CUANDO:")]
-    if luego and (c := cita(luego[0] + " orden aprobada: " + orden.replace("\n", " · "), ahora, orden)):
+    # el motivo es lo que el agente diga tras la hora («ceder el local, 8.600 €»): es lo que lees en /revisa lista
+    que = re.sub(r"^\s*([^\d\s]\S*\s+)?\d{1,2}:\d{2}\s*", "", luego[0]) if luego else ""
+    if luego and (c := cita(luego[0] + ("" if que else " " + orden.replace("\n", " · ")), ahora, orden)):
         APLAZA = (int(ahora), CITAS.pop())  # aún no está aprobada: se programa al pulsar el botón
         return f"{texto}\n\n⏰ Propuesta para más tarde: {orden}\nSi pulsas «Programar», no sale ahora: la envío yo el {cuando(APLAZA[1][0])} y te cuento el resultado.", (orden, ahora)
     varias = orden.count("\n")
