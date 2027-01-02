@@ -226,7 +226,7 @@ assert "Volveré a mirarlo" in atiende("¿y la huelga?", None, t0)[0] and [round
 assert "22:30: plantarse" in atiende("revisa sábado 22:30 plantarse", None, t0)[0] and round((bot.CITAS.pop()[0] - t0) / 60) == 1440 + 450  # t0 es viernes
 assert "15:00" in atiende("revisa vie 15:00", None, t0)[0] and bot.CITAS.pop()[0] - t0 == 7 * 86400   # esa hora de hoy ya pasó: el viernes que viene
 assert bot.cita("unm 10:00", t0) is None
-assert atiende("revisa lista", None, t0)[0].count("\n") == 1
+assert atiende("revisa lista", None, t0)[0].count("🔎 revisión\n") == 2
 assert "modo " in bot.contexto(t0) and "1. vie 21:05 empezar el polideportivo" in bot.contexto(t0)   # el agente ve el estado del bot
 bot.responde = lambda p: "Hecho.\nREVISA: quita 2"
 assert "Anulado lo programado: pagar la huelga" in atiende("quita lo de la huelga", None, t0)[0] and len(bot.CITAS) == 1

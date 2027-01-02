@@ -354,7 +354,9 @@ def atiende(pregunta, pendiente, ahora):
                 "Silencio nocturno **quitado**: las propuestas tras un aviso llegan a cualquier hora.") + (
                 "" if resto else "\n\nPara cambiarlo: `/silencio sí` o `/silencio no`"), pendiente
     if orden.lower() == "revisa" and resto == "lista":
-        return "\n".join(f"{cuando(t)}: {m}" for t, m, *_ in sorted(CITAS, key=lambda c: c[0])) or "No hay nada programado.", pendiente
+        return "⏰ **Programado**\n\n" + "\n\n".join(  # una ficha por cita: hora en negrita, tipo y debajo el qué
+            f"**{cuando(t)}** · " + ("✅ orden aprobada\n" + "\n".join(f"`{x}`" for x in o[0].split("\n")) if o else f"🔎 revisión\n{m}")
+            for t, m, *o in sorted(CITAS, key=lambda c: c[0])) if CITAS else "No hay nada programado.", pendiente
     if orden.lower() == "revisa" and resto:
         c = cita(resto, ahora)
         return (f"⏰ Revisión programada · {c}" if c else "Para programar una: /revisa HH:MM motivo, o /revisa sáb HH:MM motivo. /revisa a secas mira ahora."), pendiente
