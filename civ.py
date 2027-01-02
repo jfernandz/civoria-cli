@@ -269,8 +269,10 @@ PUERTAS = {"diputación": (["Política", "Pleno"], "Entrar en la sala"), "prensa
 
 def entra(page):
     """Pasa la pantalla de bienvenida: el botón dice «Levantando el pueblo…» hasta que se puede entrar."""
-    page.wait_for_selector("button.lobby-enter:text('Entrar')", timeout=240000)
-    pulsa(page.locator("button.lobby-enter"))
+    # Por el texto completo del botón: en un equipo lento dice «Entrar sin esperar al mapa», y `:text('Entrar')` no lo casaba.
+    boton = page.locator("button.lobby-enter", has_text=re.compile("Entrar"))
+    boton.first.wait_for(timeout=240000)
+    pulsa(boton.first)
     page.wait_for_selector("nav.cmdbar", state="attached", timeout=60000)
 
 
