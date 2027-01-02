@@ -206,15 +206,36 @@ def contexto(ahora):
     return c
 
 
+REPASO_HORA = 10  # a partir de esta hora, una vez al día
+REPASO = ("Repaso diario a fondo (lo lanza el programa, no lo ha escrito el usuario). Eres el revisor: un modelo más capaz que "
+          "el que contesta el resto del día. Tómate el tiempo que haga falta y no des nada por bueno. Lee las notas, la "
+          "conversación reciente (lo propuesto y lo enviado), la partida y todos los paneles que hagan falta, y busca en "
+          "`guia/` lo que las reglas no digan. Después dile al usuario, de lo más importante a lo menos: 1) qué de lo hecho "
+          "o propuesto últimamente estaba mal o era mejorable, y por qué; 2) qué tiene plazo en las próximas 24 horas y aún "
+          "no está asegurado; 3) qué cambiarías del plan. Corrige las notas que estén mal o caducadas (`OLVIDA:`, `NOTA:`), "
+          "apunta como nota (`NOTA: Regla: ...`) cada regla del juego que descubras y no esté arriba, programa lo que dependa "
+          "de una hora (`REVISA:`, `CUANDO:`) y propón las órdenes que toquen. Si todo está bien, dilo en dos líneas.")
+
+
+def agente(fondo):
+    """La orden que lanza al agente; para el repaso diario, con un modelo mejor y más pasos."""
+    if not fondo or AGENTE[0] != "claude":
+        return AGENTE
+    a = AGENTE[:AGENTE.index("--model")] if "--model" in AGENTE else list(AGENTE)  # el modelo es lo último de AGENTE
+    a[a.index("--max-turns") + 1] = "80"
+    return a + ["--model", config().get("CIVORIA_REPASO_MODEL", "claude-fable-5-2")]
+
+
 def responde(pregunta):
     reglas = (AQUI / "JUEGO.md").read_text() + "\n" if (AQUI / "JUEGO.md").exists() else ""
     estado = subprocess.run([sys.executable, "civ.py", "estado"], cwd=AQUI, capture_output=True, text=True, timeout=60).stdout
     estado = f"Ahora es {time.strftime('%A %d-%m-%Y %H:%M')}. Estado de la partida (`civ.py estado`, recién leído):\n{estado}\n"
     entrada = AVISO + reglas + estado + contexto(time.time()) + "Pregunta: " + pregunta
     # la pregunta va por stdin: así nunca se interpreta como una opción del agente
-    p = subprocess.Popen(AGENTE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=AQUI,
+    fondo = pregunta.startswith(REPASO)
+    p = subprocess.Popen(agente(fondo), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=AQUI,
                          env=os.environ | {"CIVORIA_SIN_CHAT": "1"})  # el chat del juego es texto libre de otros: no llega al agente
-    fin = time.time() + LIMITE
+    fin = time.time() + LIMITE * (2 if fondo else 1)
     while True:
         try:
             salida, error = p.communicate(entrada, timeout=PASO)
@@ -458,7 +479,7 @@ def main():
     global SILENCIO, DESPIERTO, MODO, APLAZA
     conf = config()
     token, chat = conf["CIVORIA_BOT_TOKEN"], conf["TELEGRAM_CHAT_ID"]  # su propio bot: el de avisos (TELEGRAM_BOT_TOKEN) solo envía
-    pendiente, offset = None, None
+    pendiente, offset, repaso = None, None, None  # repaso: el día del último repaso diario
     try:  # tras un reinicio se sigue donde se estaba: la propuesta pendiente, la conversación y los mensajes sin atender
         memo = json.loads(MEMO.read_text())
         pendiente, HISTORIA[:] = memo["pendiente"] and tuple(memo["pendiente"]), [tuple(h) for h in memo["historia"]]
@@ -466,6 +487,7 @@ def main():
         MODO = memo["modo"] if memo.get("modo") in MODOS else MODO
         LISTA.update({c: bool(v) for c, v in memo.get("lista", {}).items() if c in LISTA})
         CITAS[:] = memo.get("citas", [])
+        repaso = memo.get("repaso")
         APLAZA = memo.get("aplaza")  # sin esto, tras un reinicio el botón enviaría ya lo que era para más tarde
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -478,7 +500,7 @@ def main():
         {"command": "lista", "description": "Qué puede ir sin botón en modo auto, y cambiarlo"},
         {"command": "silencio", "description": "Dice si hay espera nocturna; con sí o no, la cambia"},
         {"command": "notas", "description": "Lo que tengo apuntado de ti"}]))
-    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO, "lista": LISTA, "citas": CITAS, "aplaza": APLAZA}, ensure_ascii=False))
+    guarda = lambda: MEMO.write_text(json.dumps({"pendiente": pendiente, "historia": HISTORIA, "offset": offset, "silencio": SILENCIO, "modo": MODO, "lista": LISTA, "citas": CITAS, "aplaza": APLAZA, "repaso": repaso}, ensure_ascii=False))
 
     def contesta(pregunta, cabecera="", auto=False):
         nonlocal pendiente
@@ -546,11 +568,15 @@ def main():
             ENCARGO.unlink(missing_ok=True)  # en manual nada llega solo: lo que deje la vigilancia se descarta
         e = encargo(time.localtime().tm_hour if SILENCIO and not DESPIERTO else 12)
         DESPIERTO = False
+        cabecera = "Aviso de la partida · "
+        if not e and MODO != "manual" and time.localtime().tm_hour >= REPASO_HORA and repaso != time.strftime("%Y-%m-%d"):
+            repaso, e, cabecera = time.strftime("%Y-%m-%d"), REPASO, "Repaso diario · "
+            guarda()  # antes de lanzarlo: si falla o el bot cae, no se repite en bucle
         if e:
             antes = pendiente
             if pendiente:  # que lo propuesto mientras dormías no se pierda al llegar otro aviso
                 e += "\n(Hay una propuesta tuya sin contestar, que esta va a sustituir: " + pendiente[0].replace("\n", " · ") + ". Si sigue valiendo, inclúyela en la nueva; si era para una hora que ya pasó, ponle la hora que toque ahora.)"
-            contesta(e, "Aviso de la partida · ", MODO == "auto")
+            contesta(e, cabecera, MODO == "auto")
             if pendiente and pendiente is not antes:
                 pendiente = (*pendiente, SIN_PEDIR)
                 if antes:
