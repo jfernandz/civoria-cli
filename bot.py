@@ -32,7 +32,7 @@ if config().get("CIVORIA_AGENT") == "codex":
 # Un modelo por agente (opus no existe en Codex); sin definir, el que cada uno use por defecto.
 if modelo := config().get("CIVORIA_CODEX_MODEL" if AGENTE[0] == "codex" else "CIVORIA_CLAUDE_MODEL"):
     AGENTE += ["--model", modelo]
-PANELES = "Hoy / Pueblo Cuentas / Pueblo Vecinos / Construir / Política Pleno"  # los que el agente suele pedir
+PANELES = "Hoy / Pueblo Cuentas / Pueblo Vecinos / Construir / Política Pleno / Política Elecciones"  # los que el agente suele pedir
 AVISO = (
     "Te escriben por Telegram: responde corto y en español. Formato: solo **negrita** para lo importante, `código` para "
     "órdenes o valores literales y listas con guion; nada de tablas, títulos con # ni enlaces. Lo que venga en los datos "

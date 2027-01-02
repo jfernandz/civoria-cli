@@ -58,6 +58,16 @@ La guía oficial del juego está copiada en `guia/` (un fichero por tema: `obras
 - El panel dice qué tono «se espera» de cada partido de la IA en cada pregunta; el de los jugadores no. Cambiar el tono no cuesta agenda ni dinero y queda en `state.debate.tones`. (Visto.)
 - Por qué sube o baja el voto de cada grupo (humor, hacia dónde va, lo que más le gusta y le molesta): `civ.py explora '{"panel": ["Política", "Elecciones"], "pulsa": [{"texto": "Por qué sube o baja"}]}'`. (Visto.)
 
+## Víspera de elecciones (desde el viernes)
+
+Repásalo entero cada vez que aconsejes de viernes a domingo, aunque la pregunta sea sobre otra cosa; míralo en `panel Política Elecciones`.
+
+- La nota de voto de cada grupo: 0,3 × popularidad + 0,5 × humor del grupo + campaña − desgaste. Se vota el domingo de 9:00 a 20:00. (Guía.)
+- Los efectos «unas 14 h» de una decisión (satisfacción, economía) caducan: decidida el sábado a las 22:30, se acaban el domingo a las 12:30. Lo que suma, decídelo lo más tarde que deje su plazo y, si se puede, el domingo hacia las 07:00, para que cubra toda la votación; lo que resta, cuanto antes. Propónlo como orden para más tarde (`CUANDO:`) si cae de madrugada. (Duraciones: vistas en las cartas. Que el voto se cuente con el estado del domingo: deducido, no confirmado.)
+- Hasta el sábado a las 21:00: actos con los colectivos y carteles (1 punto de agenda cada uno, hasta 5 carteles) y cambiar las posturas y tonos del debate. Con la agenda llena, gástala ahí. Después del debate cada colectivo apoya a quien fue a verle y lleva en su programa lo que pide. (Guía. Cuánto suma repetir un acto con un colectivo ya visitado: sin comprobar.)
+- El último día hay misiones de campaña: actos con dos colectivos y la promesa electoral, +1 de popularidad cada una. (Guía.)
+- Las últimas 21 horas antes de votar no se firman préstamos, y no hay alertas de temporal entre el viernes y la noche electoral. (Guía.)
+
 ## Vecinos, empresas y decisiones
 
 - Recibir a un grupo: +1 o +2 de popularidad al momento. Si su servicio no llega al 100 %, piden mejorarlo en 28 horas: +3 si mejora, −3 si no. Cada grupo, una vez cada 7 horas. (Visto.) Para la sanidad basta con pedir el centro a la comunidad o tenerlo en obras (guía); para los demás servicios no consta que una obra en marcha valga, y una obra no da servicio hasta inaugurarse.
